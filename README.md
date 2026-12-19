@@ -77,6 +77,7 @@ The picker opens with the search focused (see `default_focus`).
 | `J` / `K`, `ctrl+d` / `ctrl+u` | | Scroll the preview |
 | `shift+↑` / `shift+↓` | Scroll the preview | Scroll the preview |
 | `?` | | More help |
+| `c` / `y` | Typed into the search | Copy the selected script to the clipboard (see `copy_with_package_manager`, `close_on_copy`) |
 | `q` | Typed into the search | Quit |
 | `ctrl+c` | Quit | Quit |
 
@@ -89,6 +90,8 @@ Configuration is stored at `$XDG_CONFIG_HOME/scripts/config.toml` (typically `~/
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `js_package_manager` | string | `bun` | Package manager that runs package.json scripts (`<manager> run <script>`) |
+| `copy_with_package_manager` | bool | `true` | `c` or `y` copies the full command (`bun run <script>`, `just <recipe>`); `false` copies only the name |
+| `close_on_copy` | bool | `true` | Close the picker after `c` or `y` copies a script |
 | `default_focus` | string | `search` | Where keys go when the picker opens: `search` or `list` |
 | `list_spacing` | string | `compact` | List density: `compact` (name only), `tight` (name + description), `space` (with spacing) |
 | `editor` | string | `nvim` | Editor opened by `scripts config` |

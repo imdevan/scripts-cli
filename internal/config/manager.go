@@ -85,23 +85,25 @@ func (m *ManagerImpl) Exists() (bool, error) {
 }
 
 type partialConfig struct {
-	Editor               *string `toml:"editor"`
-	Primary              *string `toml:"primary"`
-	Secondary            *string `toml:"secondary"`
-	Headings             *string `toml:"headings"`
-	Text                 *string `toml:"text"`
-	TextHighlight        *string `toml:"text_highlight"`
-	DescriptionHighlight *string `toml:"description_highlight"`
-	Tags                 *string `toml:"tags"`
-	Flags                *string `toml:"flags"`
-	Muted                *string `toml:"muted"`
-	Accent               *string `toml:"accent"`
-	Border               *string `toml:"border"`
-	Match                *string `toml:"match"`
-	InteractiveDefault   *bool   `toml:"interactive_default"`
-	ListSpacing          *string `toml:"list_spacing"`
-	DefaultFocus         *string `toml:"default_focus"`
-	JSPackageManager     *string `toml:"js_package_manager"`
+	Editor                 *string `toml:"editor"`
+	Primary                *string `toml:"primary"`
+	Secondary              *string `toml:"secondary"`
+	Headings               *string `toml:"headings"`
+	Text                   *string `toml:"text"`
+	TextHighlight          *string `toml:"text_highlight"`
+	DescriptionHighlight   *string `toml:"description_highlight"`
+	Tags                   *string `toml:"tags"`
+	Flags                  *string `toml:"flags"`
+	Muted                  *string `toml:"muted"`
+	Accent                 *string `toml:"accent"`
+	Border                 *string `toml:"border"`
+	Match                  *string `toml:"match"`
+	InteractiveDefault     *bool   `toml:"interactive_default"`
+	ListSpacing            *string `toml:"list_spacing"`
+	DefaultFocus           *string `toml:"default_focus"`
+	JSPackageManager       *string `toml:"js_package_manager"`
+	CopyWithPackageManager *bool   `toml:"copy_with_package_manager"`
+	CloseOnCopy            *bool   `toml:"close_on_copy"`
 }
 
 func readConfig(path string) (*partialConfig, error) {
@@ -170,6 +172,12 @@ func applyPartial(config *domain.Config, partial *partialConfig) {
 	}
 	if partial.JSPackageManager != nil {
 		config.JSPackageManager = *partial.JSPackageManager
+	}
+	if partial.CopyWithPackageManager != nil {
+		config.CopyWithPackageManager = *partial.CopyWithPackageManager
+	}
+	if partial.CloseOnCopy != nil {
+		config.CloseOnCopy = *partial.CloseOnCopy
 	}
 }
 

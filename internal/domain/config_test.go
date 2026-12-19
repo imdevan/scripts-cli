@@ -96,6 +96,9 @@ func TestDefaultConfig(t *testing.T) {
 		if cfg.JSPackageManager != "bun" {
 			t.Errorf("DefaultConfig().JSPackageManager = %q, want %q", cfg.JSPackageManager, "bun")
 		}
+		if !cfg.CopyWithPackageManager || !cfg.CloseOnCopy {
+			t.Errorf("DefaultConfig() copy options = %v, %v, want true, true", cfg.CopyWithPackageManager, cfg.CloseOnCopy)
+		}
 	})
 }
 

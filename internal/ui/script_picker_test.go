@@ -146,3 +146,62 @@ func TestPickerPreviewShowsTurboRuns(t *testing.T) {
 		}
 	}
 }
+
+func newCopyPicker(closeOnCopy bool, copied *[]string) ScriptPicker {
+	theme := ThemeFromConfig(domain.DefaultConfig())
+	m := NewScriptPicker(testScripts(), theme, ScriptPickerOptions{
+		DefaultFocus:   domain.FocusList,
+		PackageManager: "bun",
+		CopyText:       func(s domain.Script) string { return "bun run " + s.Name },
+		Copy: func(text string) error {
+			*copied = append(*copied, text)
+			return nil
+		},
+		CloseOnCopy: closeOnCopy,
+	})
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+	return next.(ScriptPicker)
+}
+
+func TestPickerCopyClosesByDefault(t *testing.T) {
+	var copied []string
+	m := newCopyPicker(true, &copied)
+	m = press(m, "j", "c")
+	if len(copied) != 1 || copied[0] != "bun run dev" {
+		t.Fatalf("copied = %v", copied)
+	}
+	if text, ok := m.Copied(); !ok || text != "bun run dev" || !m.done {
+		t.Fatalf("Copied() = %q, %v; done = %v", text, ok, m.done)
+	}
+	if _, ok := m.Chosen(); ok {
+		t.Fatal("copy should not choose a script to run")
+	}
+}
+
+func TestPickerCopyStaysOpen(t *testing.T) {
+	var copied []string
+	m := newCopyPicker(false, &copied)
+	m = press(m, "c")
+	if len(copied) != 1 || m.done {
+		t.Fatalf("copied = %v, done = %v", copied, m.done)
+	}
+	if _, ok := m.Copied(); ok {
+		t.Fatal("Copied() should be empty when the picker stays open")
+	}
+	if !strings.Contains(m.View(), "copied bun run build") {
+		t.Fatal("expected a copy notice in the view")
+	}
+	m = press(m, "j", "y")
+	if len(copied) != 2 || copied[1] != "bun run dev" {
+		t.Fatalf("y should copy too, copied = %v", copied)
+	}
+}
+
+func TestPickerCopyTypesInSearch(t *testing.T) {
+	var copied []string
+	m := newCopyPicker(true, &copied)
+	m = press(m, "tab", "c")
+	if len(copied) != 0 || m.search.Value() != "c" {
+		t.Fatalf("copied = %v, search = %q", copied, m.search.Value())
+	}
+}

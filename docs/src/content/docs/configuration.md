@@ -21,6 +21,8 @@ A project-local `.scripts/config.toml` overrides the global file.
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `js_package_manager` | string | `bun` | Package manager that runs package.json scripts (`<manager> run <script>`), e.g. `bun`, `npm`, `pnpm`, `yarn` (see Supported runners in the README) |
+| `copy_with_package_manager` | bool | `true` | `c` or `y` copies the full command (`bun run <script>`, `npm run <script>`, `just <recipe>`); `false` copies only the script name |
+| `close_on_copy` | bool | `true` | Close the picker after `c` or `y` copies a script |
 
 ### Display Settings
 
@@ -59,6 +61,10 @@ interactive_default = true
 # Scripts
 # Package manager that runs package.json scripts (<manager> run <script>): bun, npm, pnpm, yarn, ...
 js_package_manager = "bun"
+# c or y copies the selected script: true copies the full command (bun run <script>, just <recipe>), false only the name
+copy_with_package_manager = true
+# close the picker after copying a script
+close_on_copy = true
 
 # UI
 # default_focus options: search (type to filter right away), list (hjkl/arrow keys navigate)

@@ -10,6 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/spf13/cobra"
 
+	"github.com/scripts-cli/internal/adapters/clipboard"
 	"github.com/scripts-cli/internal/adapters/tty"
 	"github.com/scripts-cli/internal/config"
 	"github.com/scripts-cli/internal/domain"
@@ -130,18 +131,31 @@ func runPicker(opts *rootOptions) error {
 			return scripts.DisplayCommand(s, cfg.JSPackageManager)
 		},
 		Location: func(path string) string { return utils.DisplayPath(cwd, path) },
+		CopyText: func(s domain.Script) string {
+			if cfg.CopyWithPackageManager {
+				return scripts.DisplayCommand(s, cfg.JSPackageManager)
+			}
+			return s.Name
+		},
+		Copy:        clipboard.Adapter{}.WriteText,
+		CloseOnCopy: cfg.CloseOnCopy,
 	})
 
 	final, err := tea.NewProgram(picker, tty.GetProgramOptions(tea.WithoutSignalHandler())...).Run()
 	if err != nil {
 		return fmt.Errorf("failed to run script picker: %w", err)
 	}
-	chosen, ok := final.(ui.ScriptPicker).Chosen()
+	result := final.(ui.ScriptPicker)
+	styles := ui.NewPickerStyles(theme)
+	if copied, ok := result.Copied(); ok {
+		fmt.Fprintln(os.Stderr, styles.Muted.Render("copied "+copied))
+		return nil
+	}
+	chosen, ok := result.Chosen()
 	if !ok {
 		return nil
 	}
 
-	styles := ui.NewPickerStyles(theme)
 	fmt.Fprintln(os.Stderr, styles.Muted.Render(ui.GlyphPrompt+scripts.DisplayCommand(chosen, cfg.JSPackageManager)))
 	return scripts.Run(chosen, cfg.JSPackageManager)
 }

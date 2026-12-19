@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/scripts-cli/internal/domain"
 )
@@ -28,6 +29,12 @@ type ScriptPickerOptions struct {
 	Location func(string) string
 	// MaxHeight caps the inline height (default InlineMaxHeight).
 	MaxHeight int
+	// CopyText returns what c copies for a script (default: its name).
+	CopyText func(domain.Script) string
+	// Copy writes text to the clipboard; nil disables c.
+	Copy func(string) error
+	// CloseOnCopy quits the picker after a successful copy.
+	CloseOnCopy bool
 }
 
 // pickerFocus is where keystrokes go.
@@ -40,6 +47,7 @@ const (
 
 type pickerKeys struct {
 	Run         key.Binding
+	Copy        key.Binding
 	ToggleFocus key.Binding
 	SearchNav   key.Binding
 	ListNav     key.Binding
@@ -61,6 +69,7 @@ type pickerKeys struct {
 func newPickerKeys() pickerKeys {
 	return pickerKeys{
 		Run:         key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "run")),
+		Copy:        key.NewBinding(key.WithKeys("c", "y"), key.WithHelp("c/y", "copy")),
 		ToggleFocus: key.NewBinding(key.WithKeys("esc", "tab"), key.WithHelp("esc/tab", "switch focus")),
 		SearchNav:   key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↑/↓", "move")),
 		ListNav:     key.NewBinding(key.WithKeys("up", "down", "k", "j"), key.WithHelp("↑/↓/j/k", "move")),
@@ -100,20 +109,27 @@ func listKeyMap() list.KeyMap {
 // the left, what the selected script does on the right. Enter picks the
 // selected script (the best match while searching) and quits.
 type ScriptPicker struct {
-	search     textinput.Model
-	list       list.Model
-	preview    ScriptPreview
-	help       help.Model
-	keys       pickerKeys
-	styles     PickerStyles
-	responsive *ResponsiveManager
-	layout     SplitLayout
-	focus      pickerFocus
-	maxHeight  int
-	width      int
-	height     int
-	chosen     *domain.Script
-	done       bool
+	search      textinput.Model
+	list        list.Model
+	preview     ScriptPreview
+	help        help.Model
+	keys        pickerKeys
+	styles      PickerStyles
+	responsive  *ResponsiveManager
+	layout      SplitLayout
+	focus       pickerFocus
+	maxHeight   int
+	width       int
+	height      int
+	chosen      *domain.Script
+	done        bool
+	copyText    func(domain.Script) string
+	copy        func(string) error
+	closeOnCopy bool
+	// copied is the text copied when the picker closed on copy.
+	copied string
+	// notice is a one-off message shown in the status line (copy result).
+	notice string
 }
 
 // NewScriptPicker creates a picker over scripts.
@@ -126,14 +142,21 @@ func NewScriptPicker(scripts []domain.Script, theme Theme, opts ScriptPickerOpti
 		opts.Location = func(p string) string { return p }
 	}
 	m := ScriptPicker{
-		preview:    NewScriptPreview(styles, opts.Command, opts.Location),
-		help:       help.New(),
-		keys:       newPickerKeys(),
-		styles:     styles,
-		responsive: NewResponsiveManager(DefaultWidth),
-		layout:     NewSplitLayout(styles.Pane),
-		maxHeight:  opts.MaxHeight,
+		preview:     NewScriptPreview(styles, opts.Command, opts.Location),
+		help:        help.New(),
+		keys:        newPickerKeys(),
+		styles:      styles,
+		responsive:  NewResponsiveManager(DefaultWidth),
+		layout:      NewSplitLayout(styles.Pane),
+		maxHeight:   opts.MaxHeight,
+		copyText:    opts.CopyText,
+		copy:        opts.Copy,
+		closeOnCopy: opts.CloseOnCopy,
 	}
+	if m.copyText == nil {
+		m.copyText = func(s domain.Script) string { return s.Name }
+	}
+	m.keys.Copy.SetEnabled(m.copy != nil)
 	if m.maxHeight <= 0 {
 		m.maxHeight = InlineMaxHeight
 	}
@@ -180,6 +203,11 @@ func (m ScriptPicker) Chosen() (domain.Script, bool) {
 		return domain.Script{}, false
 	}
 	return *m.chosen, true
+}
+
+// Copied returns the text copied when the picker closed on copy, if any.
+func (m ScriptPicker) Copied() (string, bool) {
+	return m.copied, m.copied != ""
 }
 
 // Init starts the search cursor blinking.
@@ -245,6 +273,7 @@ func (m ScriptPicker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.resize(msg.Width, msg.Height)
 		return m, nil
 	case tea.KeyMsg:
+		m.notice = ""
 		switch {
 		case key.Matches(msg, m.keys.ForceQuit):
 			return m.quit()
@@ -311,6 +340,8 @@ func (m ScriptPicker) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	switch {
 	case key.Matches(msg, m.keys.Quit):
 		return m.quit()
+	case key.Matches(msg, m.keys.Copy):
+		return m.copySelected()
 	case key.Matches(msg, m.keys.ToSearch):
 		m.setFocus(focusSearch)
 		return m, textinput.Blink
@@ -337,6 +368,25 @@ func (m ScriptPicker) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, cmd
 }
 
+// copySelected copies the selected script and, with CloseOnCopy, quits.
+func (m ScriptPicker) copySelected() (tea.Model, tea.Cmd) {
+	item, ok := m.list.SelectedItem().(ScriptItem)
+	if !ok {
+		return m, nil
+	}
+	text := m.copyText(item.Script)
+	if err := m.copy(text); err != nil {
+		m.notice = "copy failed: " + err.Error()
+		return m, nil
+	}
+	if m.closeOnCopy {
+		m.copied = text
+		return m.quit()
+	}
+	m.notice = "copied " + text
+	return m, nil
+}
+
 func (m ScriptPicker) quit() (tea.Model, tea.Cmd) {
 	m.done = true
 	return m, tea.Quit
@@ -347,7 +397,7 @@ func (m ScriptPicker) shortHelpKeys() []key.Binding {
 	if m.focus == focusSearch {
 		all = []key.Binding{m.keys.Run, m.keys.SearchNav, m.keys.ToggleFocus, m.keys.ForceQuit}
 	} else {
-		all = []key.Binding{m.keys.Run, m.keys.ListNav, m.keys.ToggleFocus, m.keys.Quit, m.keys.Help}
+		all = []key.Binding{m.keys.Run, m.keys.Copy, m.keys.ListNav, m.keys.ToggleFocus, m.keys.Quit, m.keys.Help}
 	}
 	var keep int
 	switch m.responsive.Breakpoint() {
@@ -363,7 +413,7 @@ func (m ScriptPicker) shortHelpKeys() []key.Binding {
 
 func (m ScriptPicker) fullHelpKeys() [][]key.Binding {
 	return [][]key.Binding{
-		{m.keys.Run, m.keys.ToggleFocus, m.keys.ToSearch, m.keys.Quit},
+		{m.keys.Run, m.keys.Copy, m.keys.ToggleFocus, m.keys.ToSearch, m.keys.Quit},
 		{m.keys.ListNav, m.keys.ListPage, m.keys.SearchNav},
 		{m.keys.ScrollDown, m.keys.HalfDown, m.keys.previewDown},
 	}
@@ -379,10 +429,20 @@ func (m ScriptPicker) footer() string {
 	return m.styles.Help.Render(view)
 }
 
-// statusLine shows the match count right-aligned under the search.
+// statusLine shows the match count right-aligned under the search, and the
+// last copy result on the left.
 func (m ScriptPicker) statusLine(width int) string {
 	count := m.styles.Status.Render(fmt.Sprintf("%d/%d", len(m.list.VisibleItems()), len(m.list.Items())))
-	return lipgloss.PlaceHorizontal(width, lipgloss.Right, count)
+	right := lipgloss.PlaceHorizontal(width, lipgloss.Right, count)
+	if m.notice == "" {
+		return right
+	}
+	room := width - lipgloss.Width(count) - 1
+	if room <= 0 {
+		return right
+	}
+	notice := m.styles.Status.Render(ansi.Truncate(m.notice, room, GlyphEllipsis))
+	return notice + lipgloss.PlaceHorizontal(width-lipgloss.Width(notice), lipgloss.Right, count)
 }
 
 func (m ScriptPicker) listPane() string {

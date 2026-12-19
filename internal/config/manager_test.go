@@ -386,7 +386,7 @@ func TestManagerScriptOptions(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(configPath), 0o755); err != nil {
 		t.Fatalf("mkdir config dir: %v", err)
 	}
-	data := []byte("default_focus = \"list\"\njs_package_manager = \"pnpm\"\nmatch = \"11\"\n")
+	data := []byte("default_focus = \"list\"\njs_package_manager = \"pnpm\"\nmatch = \"11\"\nclose_on_copy = false\ncopy_with_package_manager = false\n")
 	if err := os.WriteFile(configPath, data, 0o644); err != nil {
 		t.Fatalf("write config: %v", err)
 	}
@@ -403,5 +403,8 @@ func TestManagerScriptOptions(t *testing.T) {
 	}
 	if cfg.Match != "11" {
 		t.Errorf("Match = %q, want %q", cfg.Match, "11")
+	}
+	if cfg.CloseOnCopy || cfg.CopyWithPackageManager {
+		t.Errorf("copy options = %v, %v, want false, false", cfg.CloseOnCopy, cfg.CopyWithPackageManager)
 	}
 }
