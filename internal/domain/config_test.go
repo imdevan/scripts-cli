@@ -84,8 +84,17 @@ func TestDefaultConfig(t *testing.T) {
 		if cfg.ListSpacing == "" {
 			t.Error("DefaultConfig().ListSpacing should not be empty")
 		}
-		if cfg.ListSpacing != "space" {
-			t.Errorf("DefaultConfig().ListSpacing = %q, want %q", cfg.ListSpacing, "space")
+		if cfg.ListSpacing != "compact" {
+			t.Errorf("DefaultConfig().ListSpacing = %q, want %q", cfg.ListSpacing, "compact")
+		}
+	})
+
+	t.Run("has script defaults", func(t *testing.T) {
+		if cfg.DefaultFocus != FocusSearch {
+			t.Errorf("DefaultConfig().DefaultFocus = %q, want %q", cfg.DefaultFocus, FocusSearch)
+		}
+		if cfg.JSPackageManager != "bun" {
+			t.Errorf("DefaultConfig().JSPackageManager = %q, want %q", cfg.JSPackageManager, "bun")
 		}
 	})
 }
@@ -111,13 +120,13 @@ func TestConfig_StructTags(t *testing.T) {
 	t.Run("has toml tags for all fields", func(t *testing.T) {
 		// This is a regression test to ensure TOML tags don't get accidentally removed
 		cfg := Config{}
-		
+
 		// Set values to ensure struct is properly tagged
 		cfg.Editor = "test"
 		cfg.Primary = "01"
 		cfg.InteractiveDefault = false
 		cfg.ListSpacing = "compact"
-		
+
 		// If this compiles and runs, the struct tags are present
 		if cfg.Editor != "test" {
 			t.Error("Config struct should be properly defined")

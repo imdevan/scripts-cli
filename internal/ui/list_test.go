@@ -58,10 +58,10 @@ func TestApplyListStyles(t *testing.T) {
 		}
 
 		model := list.New([]list.Item{}, list.NewDefaultDelegate(), 80, 20)
-		
+
 		// Should not panic
 		ApplyListStyles(&model, theme)
-		
+
 		// Basic verification that function executed
 		if model.Width() != 80 {
 			t.Error("Model should maintain its properties after applying styles")
@@ -83,10 +83,10 @@ func TestApplyListFilterStyles(t *testing.T) {
 		}
 
 		model := list.New([]list.Item{}, list.NewDefaultDelegate(), 80, 20)
-		
+
 		// Should not panic
 		ApplyListFilterStyles(&model, theme)
-		
+
 		// Basic verification that function executed
 		if model.Width() != 80 {
 			t.Error("Model should maintain its properties after applying filter styles")
@@ -110,7 +110,7 @@ func TestNewListDelegate(t *testing.T) {
 	t.Run("default spacing", func(t *testing.T) {
 		opts := ListDelegateOptions{}
 		delegate := NewListDelegate(theme, opts)
-		
+
 		// Cast to DefaultDelegate to access fields
 		dd, ok := delegate.(list.DefaultDelegate)
 		if !ok {
@@ -131,7 +131,7 @@ func TestNewListDelegate(t *testing.T) {
 	t.Run("space spacing", func(t *testing.T) {
 		opts := ListDelegateOptions{Spacing: "space"}
 		delegate := NewListDelegate(theme, opts)
-		
+
 		dd, ok := delegate.(list.DefaultDelegate)
 		if !ok {
 			t.Fatal("Expected DefaultDelegate for non-metadata options")
@@ -151,7 +151,7 @@ func TestNewListDelegate(t *testing.T) {
 	t.Run("compact spacing", func(t *testing.T) {
 		opts := ListDelegateOptions{Spacing: "compact"}
 		delegate := NewListDelegate(theme, opts)
-		
+
 		dd, ok := delegate.(list.DefaultDelegate)
 		if !ok {
 			t.Fatal("Expected DefaultDelegate for non-metadata options")
@@ -171,7 +171,7 @@ func TestNewListDelegate(t *testing.T) {
 	t.Run("tight spacing", func(t *testing.T) {
 		opts := ListDelegateOptions{Spacing: "tight"}
 		delegate := NewListDelegate(theme, opts)
-		
+
 		dd, ok := delegate.(list.DefaultDelegate)
 		if !ok {
 			t.Fatal("Expected DefaultDelegate for non-metadata options")
@@ -203,7 +203,7 @@ func TestNewListDelegate(t *testing.T) {
 	t.Run("invalid spacing falls back to space", func(t *testing.T) {
 		opts := ListDelegateOptions{Spacing: "invalid"}
 		delegate := NewListDelegate(theme, opts)
-		
+
 		dd, ok := delegate.(list.DefaultDelegate)
 		if !ok {
 			t.Fatal("Expected DefaultDelegate for non-metadata options")
@@ -226,7 +226,7 @@ func TestNewListDelegate(t *testing.T) {
 			SelectedPaddingLeft: 3,
 		}
 		delegate := NewListDelegate(theme, opts)
-		
+
 		dd, ok := delegate.(list.DefaultDelegate)
 		if !ok {
 			t.Fatal("Expected DefaultDelegate for non-metadata options")
@@ -243,19 +243,19 @@ func TestNewListDelegate(t *testing.T) {
 			t.Errorf("SelectedTitle left padding = %d, want 3", left)
 		}
 	})
-	
+
 	t.Run("metadata delegate", func(t *testing.T) {
 		opts := ListDelegateOptions{
 			ShowMetadata: true,
 		}
 		delegate := NewListDelegate(theme, opts)
-		
+
 		// Should return metadataDelegate, not DefaultDelegate
 		_, isDefault := delegate.(list.DefaultDelegate)
 		if isDefault {
 			t.Error("Expected metadataDelegate for ShowMetadata=true")
 		}
-		
+
 		if delegate.Height() != 3 {
 			t.Errorf("Height = %d, want 3 for metadata delegate", delegate.Height())
 		}

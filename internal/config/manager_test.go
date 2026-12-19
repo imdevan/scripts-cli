@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/go-cli-template/internal/domain"
-	"github.com/go-cli-template/internal/utils"
+	"github.com/scripts-cli/internal/domain"
+	"github.com/scripts-cli/internal/utils"
 )
 
 func TestManagerLoadsDefaults(t *testing.T) {
@@ -371,5 +371,37 @@ func TestManagerBooleanOverrides(t *testing.T) {
 
 	if cfg.InteractiveDefault {
 		t.Error("expected interactive_default to be false from config")
+	}
+}
+
+func TestManagerScriptOptions(t *testing.T) {
+	root := t.TempDir()
+	cwd := filepath.Join(root, "project")
+	if err := os.MkdirAll(cwd, 0o755); err != nil {
+		t.Fatalf("mkdir cwd: %v", err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(root, "config"))
+
+	configPath := utils.ConfigPathGlobal()
+	if err := os.MkdirAll(filepath.Dir(configPath), 0o755); err != nil {
+		t.Fatalf("mkdir config dir: %v", err)
+	}
+	data := []byte("default_focus = \"list\"\njs_package_manager = \"pnpm\"\nmatch = \"11\"\n")
+	if err := os.WriteFile(configPath, data, 0o644); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+
+	cfg, err := NewManager(cwd).Load()
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if cfg.DefaultFocus != domain.FocusList {
+		t.Errorf("DefaultFocus = %q, want %q", cfg.DefaultFocus, domain.FocusList)
+	}
+	if cfg.JSPackageManager != "pnpm" {
+		t.Errorf("JSPackageManager = %q, want %q", cfg.JSPackageManager, "pnpm")
+	}
+	if cfg.Match != "11" {
+		t.Errorf("Match = %q, want %q", cfg.Match, "11")
 	}
 }

@@ -4,9 +4,15 @@ editor = "nvim"
 # CLI behavior
 interactive_default = true
 
+# Scripts
+# Package manager that runs package.json scripts (<manager> run <script>): bun, npm, pnpm, yarn, ...
+js_package_manager = "bun"
+
 # UI
-# list_spacing options: compact (title only), tight (title + description, no margin), space (default, with spacing)
-list_spacing = "space"
+# default_focus options: search (type to filter right away), list (hjkl/arrow keys navigate)
+default_focus = "search"
+# list_spacing options: compact (default, name only), tight (name + description), space (name + description, with spacing)
+list_spacing = "compact"
 
 # Colors
 # Colors support named, numeric, or hex values (ex: 7, 13, "#ff8800").
@@ -20,3 +26,5 @@ tags = "13"
 flags = "12"
 muted = "08"
 border = "08"
+# match colors the characters matched by the search
+match = "03"

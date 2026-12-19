@@ -5,7 +5,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/go-cli-template/internal/domain"
+	"github.com/scripts-cli/internal/domain"
 )
 
 // Theme holds configurable colors for UI output.
@@ -20,6 +20,8 @@ type Theme struct {
 	Flags                lipgloss.Color
 	Muted                lipgloss.Color
 	Border               lipgloss.Color
+	// Match colors the characters a search matched.
+	Match lipgloss.Color
 }
 
 // ThemeFromConfig builds a theme with safe fallbacks.
@@ -35,6 +37,7 @@ func ThemeFromConfig(cfg domain.Config) Theme {
 		Flags:                resolveColor(cfg.Flags, "12"),
 		Muted:                resolveColor(cfg.Muted, "08"),
 		Border:               resolveColor(cfg.Border, "08"),
+		Match:                resolveColor(cfg.Match, "03"),
 	}
 }
 

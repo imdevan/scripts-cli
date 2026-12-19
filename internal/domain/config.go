@@ -19,9 +19,24 @@ type Config struct {
 	Muted                string `toml:"muted"`
 	Accent               string `toml:"accent"`
 	Border               string `toml:"border"`
+	Match                string `toml:"match"`
 	InteractiveDefault   bool   `toml:"interactive_default"`
 	ListSpacing          string `toml:"list_spacing"`
+	// DefaultFocus is where keystrokes go when the picker opens: "search"
+	// or "list".
+	DefaultFocus string `toml:"default_focus"`
+	// JSPackageManager runs package.json scripts (`<manager> run <name>`).
+	JSPackageManager string `toml:"js_package_manager"`
 }
+
+// Focus targets for DefaultFocus.
+const (
+	FocusSearch = "search"
+	FocusList   = "list"
+)
+
+// DefaultJSPackageManager is the package manager used when none is set.
+const DefaultJSPackageManager = "bun"
 
 // DefaultConfig returns the default configuration values.
 func DefaultConfig() Config {
@@ -38,8 +53,11 @@ func DefaultConfig() Config {
 		Muted:                "08",
 		Accent:               "13",
 		Border:               "08",
+		Match:                "03",
 		InteractiveDefault:   true,
-		ListSpacing:          "space",
+		ListSpacing:          "compact",
+		DefaultFocus:         FocusSearch,
+		JSPackageManager:     DefaultJSPackageManager,
 	}
 }
 

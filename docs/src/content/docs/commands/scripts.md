@@ -1,14 +1,14 @@
 ---
-title: go-cli-template
-description: short
+title: scripts
+description: Pick and run package.json scripts and just recipes
 ---
 
-A generic CLI tool template built with Go, Cobra, and Bubble Tea. This template provides a foundation for building interactive command-line applications with a clean architecture and modern UI components.
+Pick and run package.json scripts and just recipes
 
 ## Usage
 
 ```bash
-go-cli-template
+scripts
 ```
 
 ## Flags
@@ -39,4 +39,4 @@ Define a config.toml file to use instead of the global one.
 
 ## Source
 
-See [root.go](https://github.com/imdevan/go-cli-template/blob/main/cmd/go-cli-template/root.go) for implementation details.
+See [root.go](https://github.com/imdevan/scripts-cli/blob/main/cmd/scripts/root.go) for implementation details.

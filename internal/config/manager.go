@@ -8,8 +8,8 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 
-	"github.com/go-cli-template/internal/domain"
-	"github.com/go-cli-template/internal/utils"
+	"github.com/scripts-cli/internal/domain"
+	"github.com/scripts-cli/internal/utils"
 )
 
 // ManagerImpl loads and saves configuration files.
@@ -97,8 +97,11 @@ type partialConfig struct {
 	Muted                *string `toml:"muted"`
 	Accent               *string `toml:"accent"`
 	Border               *string `toml:"border"`
+	Match                *string `toml:"match"`
 	InteractiveDefault   *bool   `toml:"interactive_default"`
 	ListSpacing          *string `toml:"list_spacing"`
+	DefaultFocus         *string `toml:"default_focus"`
+	JSPackageManager     *string `toml:"js_package_manager"`
 }
 
 func readConfig(path string) (*partialConfig, error) {
@@ -158,6 +161,15 @@ func applyPartial(config *domain.Config, partial *partialConfig) {
 	}
 	if partial.ListSpacing != nil {
 		config.ListSpacing = *partial.ListSpacing
+	}
+	if partial.Match != nil {
+		config.Match = *partial.Match
+	}
+	if partial.DefaultFocus != nil {
+		config.DefaultFocus = *partial.DefaultFocus
+	}
+	if partial.JSPackageManager != nil {
+		config.JSPackageManager = *partial.JSPackageManager
 	}
 }
 

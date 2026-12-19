@@ -3,8 +3,9 @@ package utils
 import (
 	"os"
 	"path/filepath"
+	"strings"
 
-	"github.com/go-cli-template/internal/package"
+	"github.com/scripts-cli/internal/package"
 )
 
 // XDGConfigHome returns the config home directory with sensible defaults.
@@ -41,4 +42,18 @@ func xdgHome(envKey, fallbackSuffix string) string {
 		return ""
 	}
 	return filepath.Join(home, fallbackSuffix)
+}
+
+// DisplayPath shortens path for display: relative to base when inside it,
+// otherwise with the home directory written as ~.
+func DisplayPath(base, path string) string {
+	if rel, err := filepath.Rel(base, path); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return rel
+	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		if rel, err := filepath.Rel(home, path); err == nil && !strings.HasPrefix(rel, "..") {
+			return filepath.Join("~", rel)
+		}
+	}
+	return path
 }

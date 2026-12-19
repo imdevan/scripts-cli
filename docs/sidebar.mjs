@@ -7,6 +7,7 @@ const apiReference = {
     { label: 'config', link: '/api/config' },
     { label: 'domain', link: '/api/domain' },
     { label: 'errors', link: '/api/errors' },
+    { label: 'scripts', link: '/api/scripts' },
     { label: 'ui', link: '/api/ui' },
     { label: 'utils', link: '/api/utils' },
     { label: 'workflow', link: '/api/workflow' },
@@ -18,10 +19,10 @@ const apiReference = {
 };
 
 const sidebar = [
-  { label: 'go-cli-template', link: '/' },
+  { label: 'scripts', link: '/' },
   { label: 'Install', link: '/install' },
   { label: 'Commands', items: [
-    { label: 'go-cli-template', link: '/commands/go-cli-template' },
+    { label: 'scripts', link: '/commands/scripts' },
     { label: 'completion', link: '/commands/completion' },
     {
       label: 'config',

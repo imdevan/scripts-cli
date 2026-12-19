@@ -1,27 +1,33 @@
 ---
 title: Configuration
-description: Configuration options for go-cli-template
+description: Configuration options for scripts
 ---
 
 
-Configuration file location: `$XDG_CONFIG_HOME/go-cli-template/config.toml`
+Configuration file location: `$XDG_CONFIG_HOME/scripts/config.toml` (typically `~/.config/scripts/config.toml`).
+A project-local `.scripts/config.toml` overrides the global file.
 
 ## Configuration Options
-
-The following options can be set in your configuration file:
 
 ### General Settings
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `editor` | string | `nvim` | Editor to use for editing bookmarks and config files |
-| `interactive_default` | bool | `false` | Start in interactive mode by default when no arguments are provided |
+| `editor` | string | `nvim` | Editor used by `scripts config` |
+| `interactive_default` | bool | `true` | Reserved for interactive defaults |
+
+### Scripts
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `js_package_manager` | string | `bun` | Package manager that runs package.json scripts (`<manager> run <script>`), e.g. `bun`, `npm`, `pnpm`, `yarn` |
 
 ### Display Settings
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `list_spacing` | string | `space` | List item spacing. Options: `compact` (title only), `tight` (title + description, no margin), `space` (default, with spacing) |
+| `default_focus` | string | `search` | Where keys go when the picker opens: `search` (type to filter) or `list` (hjkl/arrow keys navigate) |
+| `list_spacing` | string | `compact` | List item spacing: `compact` (name only), `tight` (name + description), `space` (name + description, with spacing) |
 
 ### Colors
 
@@ -29,16 +35,17 @@ Colors support named, numeric, or hex values (e.g., `7`, `13`, `"#ff8800"`).
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `headings` | string | `15` | Color for headings |
-| `primary` | string | `02` | Primary color |
-| `secondary` | string | `06` | Secondary color |
+| `headings` | string | `15` | Script name in the preview |
+| `primary` | string | `02` | Cursor, turbo tasks, marked recipe line |
+| `secondary` | string | `06` | Active search prompt, workspace paths, key help |
 | `text` | string | `07` | Text color |
-| `text_highlight` | string | `06` | Highlighted text color |
-| `description_highlight` | string | `05` | Highlighted description color |
-| `tags` | string | `13` | Tags color |
-| `flags` | string | `12` | Flags color |
+| `text_highlight` | string | `06` | Selected script name |
+| `description_highlight` | string | `05` | Selected script description |
+| `tags` | string | `13` | `just` badge |
+| `flags` | string | `12` | Package manager badge |
 | `muted` | string | `08` | Muted text color |
-| `border` | string | `08` | Border color |
+| `border` | string | `08` | Pane borders |
+| `match` | string | `03` | Characters matched by the search |
 
 ## Example Configuration
 
@@ -49,9 +56,15 @@ editor = "nvim"
 # CLI behavior
 interactive_default = true
 
+# Scripts
+# Package manager that runs package.json scripts (<manager> run <script>): bun, npm, pnpm, yarn, ...
+js_package_manager = "bun"
+
 # UI
-# list_spacing options: compact (title only), tight (title + description, no margin), space (default, with spacing)
-list_spacing = "space"
+# default_focus options: search (type to filter right away), list (hjkl/arrow keys navigate)
+default_focus = "search"
+# list_spacing options: compact (default, name only), tight (name + description), space (name + description, with spacing)
+list_spacing = "compact"
 
 # Colors
 # Colors support named, numeric, or hex values (ex: 7, 13, "#ff8800").
@@ -65,6 +78,8 @@ tags = "13"
 flags = "12"
 muted = "08"
 border = "08"
+# match colors the characters matched by the search
+match = "03"
 ```
 
 ## Initializing Configuration
@@ -72,28 +87,26 @@ border = "08"
 To create a new configuration file with default values:
 
 ```bash
-bookmark config init
+scripts config init
 ```
 
 To overwrite an existing configuration:
 
 ```bash
-bookmark config init --force
+scripts config init --force
 ```
 
 To create and immediately open in your editor:
 
 ```bash
-bookmark config init --editor
+scripts config init --editor
 ```
 
 ## Editing Configuration
 
-To edit your configuration file:
-
 ```bash
-bookmark config
+scripts config
 ```
 
-This will open the config file in your configured editor.
+This opens the config file in your configured editor.
 

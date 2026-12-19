@@ -51,7 +51,7 @@ func ApplyListStyles(model *list.Model, theme Theme) {
 	model.Styles.ActivePaginationDot = model.Styles.ActivePaginationDot.Foreground(theme.Secondary)
 	model.Styles.InactivePaginationDot = model.Styles.InactivePaginationDot.Foreground(theme.Muted)
 	model.Styles.DividerDot = model.Styles.DividerDot.Foreground(theme.Muted)
-	
+
 	// Title style: primary color, bold, no background, left aligned
 	model.Styles.Title = model.Styles.Title.
 		Foreground(theme.Primary).
@@ -81,7 +81,7 @@ func NewListDelegate(theme Theme, opts ListDelegateOptions) list.ItemDelegate {
 	if opts.ShowMetadata {
 		return newMetadataDelegate(theme, opts)
 	}
-	
+
 	// Otherwise use default delegate
 	return newDefaultDelegate(theme, opts)
 }
@@ -90,13 +90,13 @@ func newDefaultDelegate(theme Theme, opts ListDelegateOptions) list.DefaultDeleg
 	delegate := list.NewDefaultDelegate()
 	delegate.Styles.SelectedTitle = delegate.Styles.SelectedTitle.Foreground(theme.TextHighlight).BorderForeground(theme.Primary).Bold(true)
 	delegate.Styles.SelectedDesc = delegate.Styles.SelectedDesc.Foreground(theme.DescriptionHighlight).BorderForeground(theme.Primary)
-	
+
 	// Apply spacing configuration
 	spacing := opts.Spacing
 	if spacing == "" {
 		spacing = "space" // default
 	}
-	
+
 	switch spacing {
 	case "compact":
 		// Only show title, no description
@@ -127,7 +127,7 @@ func newDefaultDelegate(theme Theme, opts ListDelegateOptions) list.DefaultDeleg
 		}
 		delegate.SetSpacing(1)
 	}
-	
+
 	if opts.PaddingLeft > 0 {
 		delegate.Styles.NormalTitle = delegate.Styles.NormalTitle.Padding(0, 0, 0, opts.PaddingLeft)
 		delegate.Styles.NormalDesc = delegate.Styles.NormalDesc.Padding(0, 0, 0, opts.PaddingLeft)
@@ -184,15 +184,15 @@ type metadataDelegate struct {
 
 func newMetadataDelegate(theme Theme, opts ListDelegateOptions) *metadataDelegate {
 	delegate := newDefaultDelegate(theme, opts)
-	
+
 	// Set height to 3 for title + description + metadata
 	delegate.SetHeight(3)
-	
+
 	metadataIndent := opts.MetadataIndent
 	if metadataIndent == 0 {
 		metadataIndent = 1 // Default to 1 space to align with description
 	}
-	
+
 	return &metadataDelegate{
 		defaultDelegate: delegate,
 		theme:           theme,
@@ -215,20 +215,20 @@ func (d *metadataDelegate) Update(msg tea.Msg, m *list.Model) tea.Cmd {
 func (d *metadataDelegate) Render(w io.Writer, m list.Model, index int, item list.Item) {
 	// Check if item implements ItemWithMetadata
 	itemWithMeta, hasMetadata := item.(ItemWithMetadata)
-	
+
 	if !hasMetadata {
 		// Fall back to default rendering
 		d.defaultDelegate.Render(w, m, index, item)
 		return
 	}
-	
+
 	metadata := itemWithMeta.Metadata()
 	if metadata == "" {
 		// No metadata, use default rendering
 		d.defaultDelegate.Render(w, m, index, item)
 		return
 	}
-	
+
 	// Assert to DefaultItem for Title() and Description() access
 	defaultItem, ok := item.(list.DefaultItem)
 	if !ok {
@@ -236,14 +236,14 @@ func (d *metadataDelegate) Render(w io.Writer, m list.Model, index int, item lis
 		d.defaultDelegate.Render(w, m, index, item)
 		return
 	}
-	
+
 	// Create a wrapper that includes metadata in description
 	wrapper := &metadataItemWrapper{
 		item:     defaultItem,
 		metadata: metadata,
 		indent:   d.metadataIndent,
 	}
-	
+
 	d.defaultDelegate.Render(w, m, index, wrapper)
 }
 

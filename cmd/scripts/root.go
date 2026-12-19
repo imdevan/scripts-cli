@@ -1,0 +1,147 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"runtime/debug"
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/spf13/cobra"
+
+	"github.com/scripts-cli/internal/adapters/tty"
+	"github.com/scripts-cli/internal/config"
+	"github.com/scripts-cli/internal/domain"
+	pkg "github.com/scripts-cli/internal/package"
+	"github.com/scripts-cli/internal/scripts"
+	"github.com/scripts-cli/internal/ui"
+	"github.com/scripts-cli/internal/utils"
+)
+
+// Metadata loaded from package.toml at build time
+var (
+	version = pkg.Version()
+	name    = pkg.Name()
+	short   = pkg.Short()
+)
+
+type rootOptions struct {
+	configPath  string
+	showVersion bool
+}
+
+var rootCmd = newRootCmd()
+
+// Execute is the CLI entrypoint.
+func Execute() error {
+	return rootCmd.Execute()
+}
+
+func newRootCmd() *cobra.Command {
+	opts := &rootOptions{}
+	cmd := &cobra.Command{
+		Use:           name,
+		Short:         short,
+		Args:          cobra.NoArgs,
+		SilenceUsage:  true,
+		SilenceErrors: true,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if opts.showVersion {
+				cmd.Printf("%s\n", resolvedVersion())
+				return nil
+			}
+			return runPicker(opts)
+		},
+	}
+
+	// @docs-flag-group
+	//
+	// 	name: Config
+	// 	description:
+	//
+	// 		Define a config.toml file to use instead of the global one.
+	//	flags: config
+	cmd.Flags().StringVarP(&opts.configPath, "config", "c", "", "config file path")
+
+	// @docs-flag-group
+	//
+	// 	name: Meta
+	//	flags: version
+	cmd.Flags().BoolVarP(&opts.showVersion, "version", "v", false, "print version information")
+
+	cmd.AddCommand(newConfigCmd())
+	cmd.AddCommand(newCompletionCmd())
+
+	return cmd
+}
+
+func resolvedVersion() string {
+	ver := version
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return ver
+	}
+	if ver == "dev" && strings.TrimSpace(info.Main.Version) != "" && info.Main.Version != "(devel)" {
+		ver = info.Main.Version
+	}
+	return ver
+}
+
+func loadConfig(cwd, override string) domain.Config {
+	manager := config.NewManager(cwd)
+	var cfg domain.Config
+	var err error
+	if override != "" {
+		cfg, err = manager.LoadWithOverride(override)
+	} else {
+		cfg, err = manager.Load()
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "warning: %v (using defaults)\n", err)
+		return domain.DefaultConfig()
+	}
+	return cfg
+}
+
+// runPicker lists the scripts of the current package, lets the user pick
+// one, and runs it.
+func runPicker(opts *rootOptions) error {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return fmt.Errorf("failed to get working directory: %w", err)
+	}
+	cfg := loadConfig(cwd, opts.configPath)
+
+	found, err := scripts.Discover(cwd)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "warning: %v\n", err)
+	}
+	if len(found) == 0 {
+		return errors.New("no scripts found: no package.json or justfile in this directory or its parents")
+	}
+
+	theme := ui.ThemeFromConfig(cfg)
+	picker := ui.NewScriptPicker(found, theme, ui.ScriptPickerOptions{
+		Spacing:        cfg.ListSpacing,
+		DefaultFocus:   cfg.DefaultFocus,
+		PackageManager: cfg.JSPackageManager,
+		Command: func(s domain.Script) string {
+			return scripts.DisplayCommand(s, cfg.JSPackageManager)
+		},
+		Location: func(path string) string { return utils.DisplayPath(cwd, path) },
+	})
+
+	final, err := tea.NewProgram(picker, tty.GetProgramOptions(tea.WithoutSignalHandler())...).Run()
+	if err != nil {
+		return fmt.Errorf("failed to run script picker: %w", err)
+	}
+	chosen, ok := final.(ui.ScriptPicker).Chosen()
+	if !ok {
+		return nil
+	}
+
+	styles := ui.NewPickerStyles(theme)
+	fmt.Fprintln(os.Stderr, styles.Muted.Render(ui.GlyphPrompt+scripts.DisplayCommand(chosen, cfg.JSPackageManager)))
+	return scripts.Run(chosen, cfg.JSPackageManager)
+}

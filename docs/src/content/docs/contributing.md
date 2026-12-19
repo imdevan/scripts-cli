@@ -1,14 +1,14 @@
 ---
 title: Contributing
-description: Contributing to go-cli-template
+description: Contributing to scripts
 ---
 
 
 ## Setup
 
 ```bash
-gh repo fork imdevan/go-cli-template --clone
-cd go-cli-template
+gh repo fork imdevan/scripts-cli --clone
+cd scripts-cli
 ```
 
 ## Development

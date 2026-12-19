@@ -8,10 +8,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/go-cli-template/internal/adapters/editor"
-	"github.com/go-cli-template/internal/config"
-	"github.com/go-cli-template/internal/domain"
-	"github.com/go-cli-template/internal/utils"
+	"github.com/scripts-cli/internal/adapters/editor"
+	"github.com/scripts-cli/internal/config"
+	"github.com/scripts-cli/internal/domain"
+	"github.com/scripts-cli/internal/utils"
 )
 
 type configInitOptions struct {
@@ -67,13 +67,18 @@ func runConfigInit(cmd *cobra.Command, opts *configInitOptions) error {
 
 func renderConfigTemplate(cfg domain.Config) string {
 	var builder strings.Builder
-	builder.WriteString("# Generic CLI Tool Configuration\n\n")
+	builder.WriteString("# scripts configuration\n\n")
 	builder.WriteString("# General\n")
 	builder.WriteString(fmt.Sprintf("# editor = %q\n", cfg.Editor))
 	builder.WriteString("\n# CLI behavior\n")
 	builder.WriteString(fmt.Sprintf("# interactive_default = %t\n", cfg.InteractiveDefault))
+	builder.WriteString("\n# Scripts\n")
+	builder.WriteString("# Package manager that runs package.json scripts (<manager> run <script>): bun, npm, pnpm, yarn, ...\n")
+	builder.WriteString(fmt.Sprintf("# js_package_manager = %q\n", cfg.JSPackageManager))
 	builder.WriteString("\n# UI\n")
-	builder.WriteString("# list_spacing options: compact (title only), tight (title + description, no margin), space (default, with spacing)\n")
+	builder.WriteString("# default_focus options: search (type to filter right away), list (hjkl/arrow keys navigate)\n")
+	builder.WriteString(fmt.Sprintf("# default_focus = %q\n", cfg.DefaultFocus))
+	builder.WriteString("# list_spacing options: compact (default, name only), tight (name + description), space (name + description, with spacing)\n")
 	builder.WriteString(fmt.Sprintf("# list_spacing = %q\n", cfg.ListSpacing))
 	builder.WriteString("\n# Colors\n")
 	builder.WriteString("# Colors support named, numeric, or hex values (ex: 7, 13, \"#ff8800\").\n")
@@ -87,5 +92,7 @@ func renderConfigTemplate(cfg domain.Config) string {
 	builder.WriteString(fmt.Sprintf("# flags = %q\n", cfg.Flags))
 	builder.WriteString(fmt.Sprintf("# muted = %q\n", cfg.Muted))
 	builder.WriteString(fmt.Sprintf("# border = %q\n", cfg.Border))
+	builder.WriteString("# match colors the characters matched by the search\n")
+	builder.WriteString(fmt.Sprintf("# match = %q\n", cfg.Match))
 	return builder.String()
 }
