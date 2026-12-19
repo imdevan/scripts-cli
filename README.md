@@ -1,6 +1,6 @@
 # scripts
 
-Pick and run the scripts of the current package: package.json scripts and justfile recipes, with fuzzy search and a preview of what each one runs, including the workspace scripts behind turbo tasks.
+Pick and run the scripts of the current package: package.json scripts and justfile recipes, with fuzzy search and a preview of what each one runs, including the scripts each one calls (bun, npm, yarn, pnpm, turbo).
 
 Think `just --choose`, for every script in the package.
 
@@ -10,7 +10,7 @@ Think `just --choose`, for every script in the package.
 - fzf-style fuzzy search; matched characters are highlighted and the best match is selected
 - Split view: scripts on the left, what the selected one runs on the right
   - just recipes are shown as written, with their doc comment and line numbers
-  - package.json scripts show their command; scripts that call `turbo` list the workspace scripts each task runs (e.g. root `build` → `apps/web: next build` + `packages/ui: tsc`), with turbo.json `dependsOn` and `--filter`s
+  - package.json scripts show their command, plus the scripts it calls, nested: `bun run --cwd apps/native ios`, `pnpm --filter web dev`, `yarn workspace web build`, `turbo build` (every workspace's `build`), and so on, recursively
 - Runs the script in the foreground with your terminal attached and exits with its exit code
 - Inline Bubble Tea UI (no full-screen takeover)
 - Configurable package manager, default focus, list density, and colors
@@ -30,9 +30,36 @@ scripts completion zsh          # Generate shell completion scripts
 - package.json scripts run with `<js_package_manager> run <name>` (default `bun run <name>`) in the package's directory.
 - just recipes run with `just <name>`. Private recipes (`_name` or `[private]`) are hidden; `[doc("...")]` and the comment above a recipe are used as its description.
 
-### Turbo monorepos
+### Nested scripts
 
-When a package.json script calls `turbo` (`turbo build`, `turbo run build lint --filter=web`, `bunx turbo ...`), the preview lists, for each task, every workspace whose package.json defines that script. Workspaces come from package.json `workspaces` (array or `{ "packages": [...] }`) or `pnpm-workspace.yaml`. `--filter` values are applied for package names, globs, and `./path` / `{path}` filters; `!` excludes.
+When a package.json script runs another script, the preview shows that script's command too, nested below it, and follows its own calls in turn (up to 4 levels; cycles are cut). For example:
+
+```
+"ios": "bun run --cwd apps/native install:ios:iipro"
+
+bun install:ios:iipro · cwd apps/native
+└─ apps/native · native
+   bun run prebuild && expo run:ios --device 'iPhone 15 Pro'
+   bun prebuild
+   └─ apps/native · native
+      expo prebuild --clean
+```
+
+Calls are resolved to the package they target: a directory (`--cwd`, `--prefix`, `-C`), workspace filters (`--filter`, `-w`, `yarn workspace`), all workspaces (`-r`, `-ws`, `yarn workspaces foreach`, `turbo` without `--filter`), or the same package. Workspaces come from the monorepo root's package.json `workspaces` (array or `{ "packages": [...] }`) or `pnpm-workspace.yaml`; the root is found by walking up, so this also works from inside a workspace. Filters match package names, globs, and `./path` / `{path}`; `!` excludes. Package manager calls that match no script (`bun run src/index.ts`, `bun install`) are not shown; turbo tasks always are, with turbo.json `dependsOn`.
+
+### Supported runners
+
+Script calls made with these runners are followed. To add one, add it to `Runners` in `internal/scripts/runners.go` (and to this list; a test checks).
+
+| Runner | Recognized calls |
+|--------|------------------|
+| `bun` | `bun run <script>`, `bun <script>`, `bun run --cwd <dir> <script>`, `bun --filter <pkg> run <script>` |
+| `npm` | `npm run <script>` (`run-script`), `npm test\|start\|stop\|restart`, `npm --prefix <dir> run <script>`, `npm -w <workspace> run <script>`, `npm run <script> -ws` |
+| `yarn` | `yarn <script>`, `yarn run <script>`, `yarn --cwd <dir> <script>`, `yarn workspace <pkg> <script>`, `yarn workspaces foreach -A run <script>` |
+| `pnpm` | `pnpm <script>`, `pnpm run <script>`, `pnpm -C <dir> <script>`, `pnpm --filter <pkg> <script>`, `pnpm -r run <script>` |
+| `turbo` | `turbo <task...>`, `turbo run <task...> --filter <pkg>` (also via `npx`/`bunx`/`pnpm`) |
+
+`js_package_manager` (the runner used to start a picked package.json script) can be any of the package managers above.
 
 ### Keys
 
@@ -100,7 +127,9 @@ See `INSTALL.md` for installation options.
     ├── scripts/                # Script discovery and running
     │   ├── discover.go         # Finds the nearest package.json and justfile
     │   ├── packagejson.go      # package.json scripts, in file order
-    │   ├── turbo.go            # turbo task → workspace script resolution
+    │   ├── runners.go          # Supported runners (bun, npm, yarn, pnpm, turbo) and their call parsers
+    │   ├── calls.go            # Resolves script calls to nested scripts, recursively
+    │   ├── workspace.go        # Monorepo root, workspaces, filters, turbo.json
     │   ├── justfile.go         # justfile recipe parser
     │   └── run.go              # Runs a script with the terminal attached
     ├── ui/                     # Bubble Tea components

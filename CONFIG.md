@@ -16,7 +16,7 @@ A project-local `.scripts/config.toml` overrides the global file.
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `js_package_manager` | string | `bun` | Package manager that runs package.json scripts (`<manager> run <script>`), e.g. `bun`, `npm`, `pnpm`, `yarn` |
+| `js_package_manager` | string | `bun` | Package manager that runs package.json scripts (`<manager> run <script>`), e.g. `bun`, `npm`, `pnpm`, `yarn` (see Supported runners in the README) |
 
 ### Display Settings
 

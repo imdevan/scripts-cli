@@ -4,7 +4,7 @@
 name = "scripts"
 package_name = "scripts"
 module = "github.com/scripts-cli"
-description = "Pick and run the scripts of the current package: package.json scripts and justfile recipes, with fuzzy search and a preview of what each one runs, including the workspace scripts behind turbo tasks."
+description = "Pick and run the scripts of the current package: package.json scripts and justfile recipes, with fuzzy search and a preview of what each one runs, including the scripts each one calls (bun, npm, yarn, pnpm, turbo)."
 short = "Pick and run package.json scripts and just recipes"
 version = "0.2.3"
 homepage = "https://devan.gg/scripts-cli"

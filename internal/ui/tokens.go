@@ -80,7 +80,8 @@ const (
 
 // Text tokens.
 const (
-	SearchPlaceholder = "search scripts"
-	EmptyPreview      = "Nothing selected"
-	NoWorkspaceRuns   = "no workspace defines this script"
+	SearchPlaceholder  = "search scripts"
+	EmptyPreview       = "Nothing selected"
+	NoScriptRuns       = "no package defines this script"
+	AllWorkspacesLabel = "all workspaces"
 )

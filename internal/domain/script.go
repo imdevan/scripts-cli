@@ -32,29 +32,40 @@ type Script struct {
 	// Definition is the definition as written in File (doc comments,
 	// attributes, header, and body).
 	Definition []string
-	// Turbo lists the workspace scripts each turbo task in Command runs.
-	Turbo []TurboTask
+	// Calls are the other scripts this script runs (package.json only):
+	// `bun run --cwd apps/web build`, `pnpm --filter ui lint`, `turbo build`.
+	Calls []ScriptCall
 }
 
-// TurboTask is one task passed to `turbo run` and the workspace scripts
-// it resolves to.
-type TurboTask struct {
-	// Task is the script name turbo runs in each workspace.
+// ScriptCall is one script invocation found inside another script's
+// command, and the scripts it resolves to.
+type ScriptCall struct {
+	// Runner is the program that runs the script: bun, npm, yarn, pnpm, turbo.
+	Runner string
+	// Task is the script name being run.
 	Task string
-	// DependsOn is the task's dependsOn list from turbo.json.
-	DependsOn []string
-	// Filters are the --filter values that limit which workspaces run.
+	// Dir is the --cwd / --prefix / -C directory, as written.
+	Dir string
+	// Filters are the workspace filters (--filter, -w, yarn workspace).
 	Filters []string
-	// Runs are the workspace scripts the task runs.
-	Runs []WorkspaceScript
+	// AllWorkspaces is set when the call runs in every workspace
+	// (pnpm -r, npm -ws, yarn workspaces foreach, turbo without filters).
+	AllWorkspaces bool
+	// DependsOn is the task's dependsOn list from turbo.json (turbo only).
+	DependsOn []string
+	// Runs are the scripts the call resolves to, one per package.
+	Runs []NestedScript
 }
 
-// WorkspaceScript is a script in one workspace of a monorepo.
-type WorkspaceScript struct {
-	// Package is the workspace's package.json name.
+// NestedScript is a script in one package that a ScriptCall runs.
+type NestedScript struct {
+	// Package is the package.json name.
 	Package string
-	// Path is the workspace directory relative to the repo root.
+	// Path is the package directory relative to the monorepo root ("."
+	// for the root itself).
 	Path string
-	// Command is the workspace's script command.
+	// Command is the script's command.
 	Command string
+	// Calls are the scripts this script runs in turn.
+	Calls []ScriptCall
 }

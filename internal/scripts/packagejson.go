@@ -32,15 +32,18 @@ func LoadPackageJSON(path string) ([]domain.Script, error) {
 	if err != nil {
 		return nil, err
 	}
-	manifest, entries, err := parseManifest(data)
+	_, entries, err := parseManifest(data)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 
-	dir := filepath.Dir(path)
+	dir, err := filepath.Abs(filepath.Dir(path))
+	if err != nil {
+		return nil, err
+	}
 	lines := strings.Split(string(data), "\n")
 	scriptsLine := keyLine(lines, "scripts", 0)
-	repo := newMonorepo(dir, manifest)
+	r := resolver{repo: newMonorepo(dir)}
 
 	out := make([]domain.Script, 0, len(entries))
 	for _, e := range entries {
@@ -57,7 +60,7 @@ func LoadPackageJSON(path string) ([]domain.Script, error) {
 		if line > 0 {
 			s.Definition = []string{strings.TrimSpace(lines[line-1])}
 		}
-		s.Turbo = repo.expand(e.Value)
+		s.Calls = r.calls(e.Value, dir, map[string]bool{visitKey(dir, e.Key): true}, 0)
 		out = append(out, s)
 	}
 	return out, nil

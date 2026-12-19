@@ -130,44 +130,62 @@ func (p ScriptPreview) renderDefinition(s domain.Script) string {
 	return strings.Join(lines, "\n")
 }
 
-// renderPackageScript shows the command, then each turbo task as a tree of
-// the workspace scripts it runs.
+// renderPackageScript shows the command, then the scripts it calls as a
+// tree: each call, the packages it runs in, their commands, and their own
+// calls nested below.
 func (p ScriptPreview) renderPackageScript(s domain.Script) string {
-	wrap := lipgloss.NewStyle().Width(p.width)
 	var b strings.Builder
-	b.WriteString(wrap.Inherit(p.styles.Text).Render(s.Command))
+	b.WriteString(lipgloss.NewStyle().Width(p.width).Inherit(p.styles.Text).Render(s.Command))
+	p.renderCalls(&b, s.Calls, "", true)
+	return b.String()
+}
 
-	for _, task := range s.Turbo {
-		b.WriteString("\n\n")
-		b.WriteString(p.styles.Task.Render("turbo " + task.Task))
-		var meta []string
-		if len(task.DependsOn) > 0 {
-			meta = append(meta, "dependsOn "+strings.Join(task.DependsOn, ", "))
+func (p ScriptPreview) renderCalls(b *strings.Builder, calls []domain.ScriptCall, prefix string, top bool) {
+	for _, call := range calls {
+		if top {
+			b.WriteString("\n")
 		}
-		if len(task.Filters) > 0 {
-			meta = append(meta, "filter "+strings.Join(task.Filters, ", "))
+		b.WriteString("\n" + p.styles.Muted.Render(prefix) + p.styles.Task.Render(call.Runner+" "+call.Task))
+		if meta := callMeta(call); meta != "" {
+			b.WriteString(p.styles.Muted.Render(GlyphSeparator + meta))
 		}
-		if len(meta) > 0 {
-			b.WriteString(p.styles.Muted.Render(GlyphSeparator + strings.Join(meta, GlyphSeparator)))
-		}
-		if len(task.Runs) == 0 {
-			b.WriteString("\n" + Indent + p.styles.Muted.Render(NoWorkspaceRuns))
+		if len(call.Runs) == 0 {
+			b.WriteString("\n" + p.styles.Muted.Render(prefix+Indent+NoScriptRuns))
 			continue
 		}
-		for i, run := range task.Runs {
+		for i, run := range call.Runs {
 			branch, pipe := TreeBranch, TreePipe
-			if i == len(task.Runs)-1 {
+			if i == len(call.Runs)-1 {
 				branch, pipe = TreeLast, TreeGap
 			}
-			b.WriteString("\n" + p.styles.Muted.Render(branch) + p.styles.Workspace.Render(run.Path))
+			b.WriteString("\n" + p.styles.Muted.Render(prefix+branch) + p.styles.Workspace.Render(run.Path))
 			if run.Package != "" {
 				b.WriteString(p.styles.Muted.Render(GlyphSeparator + run.Package))
 			}
-			cmdWidth := max(p.width-lipgloss.Width(pipe), MinContentSize)
+			inner := prefix + pipe
+			cmdWidth := max(p.width-lipgloss.Width(inner), MinContentSize)
 			for _, line := range strings.Split(lipgloss.NewStyle().Width(cmdWidth).Render(run.Command), "\n") {
-				b.WriteString("\n" + p.styles.Muted.Render(pipe) + p.styles.Text.Render(line))
+				b.WriteString("\n" + p.styles.Muted.Render(inner) + p.styles.Text.Render(line))
 			}
+			p.renderCalls(b, run.Calls, inner, false)
 		}
 	}
-	return b.String()
+}
+
+// callMeta describes where a call runs: its directory, workspace filters,
+// and turbo dependsOn.
+func callMeta(call domain.ScriptCall) string {
+	var meta []string
+	if call.Dir != "" {
+		meta = append(meta, "cwd "+call.Dir)
+	}
+	if len(call.Filters) > 0 {
+		meta = append(meta, "filter "+strings.Join(call.Filters, ", "))
+	} else if call.AllWorkspaces {
+		meta = append(meta, AllWorkspacesLabel)
+	}
+	if len(call.DependsOn) > 0 {
+		meta = append(meta, "dependsOn "+strings.Join(call.DependsOn, ", "))
+	}
+	return strings.Join(meta, GlyphSeparator)
 }

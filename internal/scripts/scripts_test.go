@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/scripts-cli/internal/domain"
@@ -49,8 +50,8 @@ func TestLoadPackageJSONKeepsOrderAndLines(t *testing.T) {
 	if got[1].Command != "tsc" || got[1].Line != 5 || got[1].Source != domain.SourcePackageJSON {
 		t.Fatalf("build = %+v", got[1])
 	}
-	if got[1].Turbo != nil {
-		t.Fatalf("expected no turbo tasks, got %+v", got[1].Turbo)
+	if got[1].Calls != nil {
+		t.Fatalf("expected no calls, got %+v", got[1].Calls)
 	}
 }
 
@@ -75,30 +76,114 @@ func TestLoadPackageJSONExpandsTurbo(t *testing.T) {
 		t.Fatal(err)
 	}
 	build := got[0]
-	if len(build.Turbo) != 2 {
-		t.Fatalf("build turbo tasks = %+v", build.Turbo)
+	if len(build.Calls) != 2 {
+		t.Fatalf("build calls = %+v", build.Calls)
 	}
-	b := build.Turbo[0]
-	if b.Task != "build" || !reflect.DeepEqual(b.DependsOn, []string{"^build"}) {
-		t.Fatalf("build task = %+v", b)
+	b := build.Calls[0]
+	if b.Runner != "turbo" || b.Task != "build" || !reflect.DeepEqual(b.DependsOn, []string{"^build"}) {
+		t.Fatalf("build call = %+v", b)
 	}
-	want := []domain.WorkspaceScript{
+	want := []domain.NestedScript{
 		{Package: "web", Path: "apps/web", Command: "next build"},
 		{Package: "@acme/ui", Path: "packages/ui", Command: "tsc"},
 	}
 	if !reflect.DeepEqual(b.Runs, want) {
 		t.Fatalf("build runs = %+v, want %+v", b.Runs, want)
 	}
-	if lint := build.Turbo[1]; lint.Task != "lint" || len(lint.Runs) != 1 || lint.Runs[0].Package != "@acme/ui" {
-		t.Fatalf("lint task = %+v", lint)
+	if lint := build.Calls[1]; lint.Task != "lint" || len(lint.Runs) != 1 || lint.Runs[0].Package != "@acme/ui" {
+		t.Fatalf("lint call = %+v", lint)
+	}
+	dev := got[1].Calls
+	if len(dev) != 1 || len(dev[0].Runs) != 1 || dev[0].Runs[0].Package != "web" {
+		t.Fatalf("dev calls = %+v", dev)
+	}
+	if got[2].Calls != nil {
+		t.Fatalf("plain calls = %+v", got[2].Calls)
+	}
+}
+
+func TestNestedPackageManagerCalls(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "package.json"), `{
+  "name": "mono",
+  "workspaces": ["apps/*"],
+  "scripts": {
+    "ios": "bun run --cwd apps/native install:ios:iipro",
+    "both": "bun run lint && npm run typecheck",
+    "web": "pnpm --filter web dev",
+    "yw": "yarn workspace native start",
+    "all": "pnpm -r run lint",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "loop": "bun run loop",
+    "file": "bun run src/index.ts"
+  }
+}`)
+	writeFile(t, filepath.Join(root, "apps/native/package.json"), `{
+  "name": "native",
+  "scripts": {
+    "install:ios:iipro": "bun run prebuild && expo run:ios --device 'iPhone Pro'",
+    "prebuild": "expo prebuild",
+    "start": "expo start",
+    "lint": "eslint src"
+  }
+}`)
+	writeFile(t, filepath.Join(root, "apps/web/package.json"), `{"name": "web", "scripts": {"dev": "vite", "lint": "eslint ."}}`)
+
+	got, err := LoadPackageJSON(filepath.Join(root, "package.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]domain.Script{}
+	for _, s := range got {
+		byName[s.Name] = s
 	}
 
-	dev := got[1].Turbo
-	if len(dev) != 1 || len(dev[0].Runs) != 1 || dev[0].Runs[0].Package != "web" {
-		t.Fatalf("dev turbo = %+v", dev)
+	ios := byName["ios"].Calls
+	if len(ios) != 1 || ios[0].Runner != "bun" || ios[0].Dir != "apps/native" || len(ios[0].Runs) != 1 {
+		t.Fatalf("ios calls = %+v", ios)
 	}
-	if got[2].Turbo != nil {
-		t.Fatalf("plain turbo = %+v", got[2].Turbo)
+	run := ios[0].Runs[0]
+	if run.Path != "apps/native" || run.Package != "native" || !strings.HasPrefix(run.Command, "bun run prebuild") {
+		t.Fatalf("ios run = %+v", run)
+	}
+	if len(run.Calls) != 1 || run.Calls[0].Task != "prebuild" || run.Calls[0].Runs[0].Command != "expo prebuild" {
+		t.Fatalf("nested calls = %+v", run.Calls)
+	}
+
+	both := byName["both"].Calls
+	if len(both) != 2 || both[0].Runs[0].Command != "eslint ." || both[1].Runner != "npm" || both[1].Runs[0].Path != "." {
+		t.Fatalf("both calls = %+v", both)
+	}
+	if web := byName["web"].Calls; len(web) != 1 || web[0].Runs[0].Command != "vite" {
+		t.Fatalf("web calls = %+v", web)
+	}
+	if yw := byName["yw"].Calls; len(yw) != 1 || yw[0].Runs[0].Command != "expo start" {
+		t.Fatalf("yw calls = %+v", yw)
+	}
+	if all := byName["all"].Calls; len(all) != 1 || len(all[0].Runs) != 2 || !all[0].AllWorkspaces {
+		t.Fatalf("all calls = %+v", all)
+	}
+	if loop := byName["loop"].Calls; loop != nil {
+		t.Fatalf("self call should be cut, got %+v", loop)
+	}
+	if file := byName["file"].Calls; file != nil {
+		t.Fatalf("unresolved bun run should be dropped, got %+v", file)
+	}
+}
+
+func TestNestedPackageFindsMonorepoRoot(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "package.json"), `{"name": "mono", "workspaces": ["apps/*"]}`)
+	writeFile(t, filepath.Join(root, "apps/a/package.json"), `{"name": "a", "scripts": {"go": "bun --filter b run hi"}}`)
+	writeFile(t, filepath.Join(root, "apps/b/package.json"), `{"name": "b", "scripts": {"hi": "echo hi"}}`)
+	got, err := LoadPackageJSON(filepath.Join(root, "apps/a/package.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := got[0].Calls
+	if len(calls) != 1 || calls[0].Runs[0].Path != "apps/b" {
+		t.Fatalf("calls = %+v", calls)
 	}
 }
 
@@ -112,25 +197,59 @@ func TestPnpmWorkspacePatterns(t *testing.T) {
 	}
 }
 
-func TestTurboCalls(t *testing.T) {
+func TestRunnerParsing(t *testing.T) {
 	tests := []struct {
-		command string
-		want    []turboCall
+		runner string
+		args   string
+		want   []invocation
 	}{
-		{"echo hi", nil},
-		{"turbo build", []turboCall{{tasks: []string{"build"}}}},
-		{"bunx turbo run test --concurrency 2 -F ./apps/*", []turboCall{{tasks: []string{"test"}, filters: []string{"./apps/*"}}}},
-		{"prisma generate && ./node_modules/.bin/turbo run a b -- --watch", []turboCall{{tasks: []string{"a", "b"}}}},
+		{"bun", "run --cwd apps/x build", []invocation{{tasks: []string{"build"}, dir: "apps/x"}}},
+		{"bun", "dev", []invocation{{tasks: []string{"dev"}}}},
+		{"bun", "install", nil},
+		{"bun", "test", nil},
+		{"bun", "--filter '*' run lint", []invocation{{tasks: []string{"lint"}, all: true, filters: []string{}}}},
+		{"npm", "run build --prefix apps/x", []invocation{{tasks: []string{"build"}, dir: "apps/x"}}},
+		{"npm", "-w web run dev", []invocation{{tasks: []string{"dev"}, filters: []string{"web"}}}},
+		{"npm", "t", []invocation{{tasks: []string{"test"}}}},
+		{"npm", "install", nil},
+		{"yarn", "--cwd apps/x lint", []invocation{{tasks: []string{"lint"}, dir: "apps/x"}}},
+		{"yarn", "workspace web run dev", []invocation{{tasks: []string{"dev"}, filters: []string{"web"}}}},
+		{"yarn", "workspaces foreach -A --exclude docs run build", []invocation{{tasks: []string{"build"}, all: true, filters: []string{"!docs"}}}},
+		{"yarn", "add react", nil},
+		{"pnpm", "-C apps/x build", []invocation{{tasks: []string{"build"}, dir: "apps/x"}}},
+		{"pnpm", "--filter web dev", []invocation{{tasks: []string{"dev"}, filters: []string{"web"}}}},
+		{"pnpm", "-r run lint", []invocation{{tasks: []string{"lint"}, all: true}}},
+		{"pnpm", "exec tsc", nil},
+		{"turbo", "run test --concurrency 2 -F ./apps/*", []invocation{{tasks: []string{"test"}, filters: []string{"./apps/*"}, turbo: true}}},
+		{"turbo", "a b -- --watch", []invocation{{tasks: []string{"a", "b"}, turbo: true, all: true}}},
 	}
 	for _, tt := range tests {
-		if got := turboCalls(tt.command); !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("turboCalls(%q) = %+v, want %+v", tt.command, got, tt.want)
+		runner, ok := runnerNamed(tt.runner)
+		if !ok {
+			t.Fatalf("runner %q missing", tt.runner)
+		}
+		if got := runner.parse(shellWords(tt.args)); !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("%s %s = %+v, want %+v", tt.runner, tt.args, got, tt.want)
 		}
 	}
 }
 
+func TestCommandSegments(t *testing.T) {
+	got := commandSegments(`FOO=1 bun run a&&echo "x && y" | cat; (npm test)`)
+	want := [][]string{{"FOO=1", "bun", "run", "a"}, {"echo", "x && y"}, {"cat"}, {"npm", "test"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("segments = %q, want %q", got, want)
+	}
+}
+
+func TestRunnerNames(t *testing.T) {
+	if got, want := RunnerNames(), []string{"bun", "npm", "yarn", "pnpm", "turbo"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("RunnerNames = %v, want %v", got, want)
+	}
+}
+
 func TestMatchesFilters(t *testing.T) {
-	ws := workspace{name: "@acme/ui", rel: "packages/ui"}
+	p := &pkg{name: "@acme/ui", rel: "packages/ui"}
 	tests := []struct {
 		filters []string
 		want    bool
@@ -146,7 +265,7 @@ func TestMatchesFilters(t *testing.T) {
 		{[]string{"[main...HEAD]"}, true},
 	}
 	for _, tt := range tests {
-		if got := matchesFilters(ws, tt.filters); got != tt.want {
+		if got := matchesFilters(p, tt.filters); got != tt.want {
 			t.Errorf("matchesFilters(%v) = %v, want %v", tt.filters, got, tt.want)
 		}
 	}
@@ -240,5 +359,20 @@ func TestRunArgs(t *testing.T) {
 	just := domain.Script{Name: "test", Source: domain.SourceJust, File: "/r/justfile", Dir: "/r"}
 	if got := DisplayCommand(just, "bun"); got != "just test" {
 		t.Errorf("just display = %q", got)
+	}
+}
+
+// TestReadmeListsRunners keeps the README's supported runners list in step
+// with Runners.
+func TestReadmeListsRunners(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "README.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	readme := string(data)
+	for _, name := range RunnerNames() {
+		if !strings.Contains(readme, "| `"+name+"` |") {
+			t.Errorf("README.md supported runners table is missing %q", name)
+		}
 	}
 }

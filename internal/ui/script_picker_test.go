@@ -12,7 +12,11 @@ import (
 func testScripts() []domain.Script {
 	return []domain.Script{
 		{Name: "build", Source: domain.SourcePackageJSON, Command: "turbo run build",
-			Turbo: []domain.TurboTask{{Task: "build", Runs: []domain.WorkspaceScript{{Package: "web", Path: "apps/web", Command: "next build"}}}}},
+			Calls: []domain.ScriptCall{{Runner: "turbo", Task: "build", AllWorkspaces: true, Runs: []domain.NestedScript{
+				{Package: "web", Path: "apps/web", Command: "bun run prebuild && next build", Calls: []domain.ScriptCall{
+					{Runner: "bun", Task: "prebuild", Runs: []domain.NestedScript{{Package: "web", Path: "apps/web", Command: "gen-types"}}},
+				}},
+			}}}},
 		{Name: "dev", Source: domain.SourcePackageJSON, Command: "vite"},
 		{Name: "test", Source: domain.SourceJust, Command: "go test ./...", Line: 2, EndLine: 3,
 			Definition: []string{"test:", "\tgo test ./..."}},
@@ -136,7 +140,7 @@ func TestPickerHighlightsMatches(t *testing.T) {
 func TestPickerPreviewShowsTurboRuns(t *testing.T) {
 	m := newTestPicker(domain.FocusSearch)
 	view := m.View()
-	for _, want := range []string{"turbo build", "apps/web", "next build"} {
+	for _, want := range []string{"turbo build", "all workspaces", "apps/web", "next build", "bun prebuild", "gen-types"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("view missing %q:\n%s", want, view)
 		}
