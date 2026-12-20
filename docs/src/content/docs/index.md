@@ -4,9 +4,9 @@ description: Pick and run the scripts of the current package: package.json scrip
 ---
 
 
-Pick and run the scripts of the current package: package.json scripts and justfile recipes, with fuzzy search and a preview of what each one runs, including the scripts each one calls (bun, npm, yarn, pnpm, turbo).
+Easily see and run your scripts/tasks/recipes/etc, with fuzzy search and a preview of what each one runs.
 
-Think `just --choose`, for every script in the package.
+Like `just --choose`, for all of the things! 
 
 ## Features
 
