@@ -6,10 +6,10 @@ Like `just --choose`, for all of the things!
 
 ## Features
 
-- One inline picker for `package.json` scripts and `justfile` recipes
+- One inline picker for `package.json` scripts, `justfile` recipes, `Makefile` targets, and [Task](https://taskfile.dev/), [moon](https://moonrepo.dev/), and [mise](https://mise.jdx.dev/) tasks
 - fzf-style fuzzy search; matched characters are highlighted and the best match is selected
 - Split view: scripts on the left, what the selected one runs on the right
-  - just recipes are shown as written, with their doc comment and line numbers
+  - just recipes, make targets, and Taskfile / moon / mise tasks are shown as written, with their description and line numbers
   - package.json scripts show their command, plus the scripts it calls, nested: `bun run --cwd apps/native ios`, `pnpm --filter web dev`, `yarn workspace web build`, `turbo build` (every workspace's `build`), and so on, recursively
 - Runs the script in the foreground with your terminal attached and exits with its exit code
 - Inline Bubble Tea UI (no full-screen takeover)
@@ -25,10 +25,22 @@ scripts config init             # Generate default config file
 scripts completion zsh          # Generate shell completion scripts
 ```
 
-`scripts` looks for the nearest `package.json` and the nearest `justfile` (`justfile`, `Justfile`, `.justfile`), walking up from the current directory, and lists both.
+`scripts` looks for the nearest file of each kind below, walking up from the current directory, and lists them all.
 
-- package.json scripts run with `<js_package_manager> run <name>` (default `bun run <name>`) in the package's directory.
-- just recipes run with `just <name>`. Private recipes (`_name` or `[private]`) are hidden; `[doc("...")]` and the comment above a recipe are used as its description.
+| Source | Files | Runs with |
+|--------|-------|-----------|
+| package.json | `package.json` (the monorepo root's, inside a workspace) | `<js_package_manager> run <name>` (default `bun run <name>`) |
+| just | `justfile`, `Justfile`, `.justfile`, `JUSTFILE` | `just <name>` |
+| make | `GNUmakefile`, `makefile`, `Makefile` | `make <target>` |
+| task | `Taskfile.yml`, `Taskfile.yaml`, `Taskfile.dist.yml`, ... (any case of `taskfile`) | `task <name>` |
+| moon | `moon.yml`, `moon.yaml`, plus inherited `.moon/tasks.yml` / `.moon/tasks/all.yml` | `moon run <project>:<task>` |
+| mise | `mise.toml`, `.mise.toml`, `mise.local.toml`, `.mise/config.toml`, `mise/config.toml`, `.config/mise.toml`, `.config/mise/config.toml`, and file tasks in `mise-tasks/`, `.mise/tasks/`, `mise/tasks/`, `.config/mise/tasks/` | `mise run <name>` |
+
+- just: private recipes (`_name` or `[private]`) are hidden; `[doc("...")]` and the comment above a recipe are used as its description.
+- make: special targets (`.PHONY`, ...), pattern rules (`%.o`), and targets built from variables are hidden. A trailing `## text` on the rule line, or the comment above it, is the description.
+- task: `internal: true` tasks are hidden; `desc` (or the first line of `summary`) is the description. Included Taskfiles are not listed yet.
+- moon: the project id is moon.yml's `id`, else the directory name. Tasks with `options.internal: true` are hidden. Tag- and language-scoped inherited tasks are not listed yet.
+- mise: `hide = true` tasks (and `#MISE hide=true` file tasks) are hidden; `description` / `#MISE description="..."` is the description. Only the nearest directory with a mise config is read; parent and global configs are not merged yet.
 
 ### Nested scripts
 
@@ -91,7 +103,7 @@ Configuration is stored at `$XDG_CONFIG_HOME/scripts/config.toml` (typically `~/
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `js_package_manager` | string | `bun` | Package manager that runs package.json scripts (`<manager> run <script>`) |
-| `copy_with_package_manager` | bool | `true` | `c` or `y` copies the full command (`bun run <script>`, `just <recipe>`); `false` copies only the name |
+| `copy_with_package_manager` | bool | `true` | `c` or `y` copies the full command (`bun run <script>`, `just <recipe>`, `make <target>`, ...); `false` copies only the name |
 | `close_on_copy` | bool | `true` | Close the picker after `c` or `y` copies a script |
 | `default_focus` | string | `search` | Where keys go when the picker opens: `search` or `list` |
 | `list_spacing` | string | `compact` | List density: `compact` (name only), `tight` (name + description), `space` (with spacing) |
@@ -111,6 +123,7 @@ See `INSTALL.md` for installation options.
 
 - [Go](https://go.dev/) to build.
 - [Just](https://just.systems/) to run justfile recipes (and this repo's own recipes).
+- `make`, [Task](https://taskfile.dev/), [moon](https://moonrepo.dev/), or [mise](https://mise.jdx.dev/) to run their tasks, when you use them.
 - The package manager set in `js_package_manager` (default [Bun](https://bun.sh/)) to run package.json scripts.
 
 ## Architecture
@@ -129,12 +142,17 @@ See `INSTALL.md` for installation options.
     ├── config/                 # Loads config.toml (defaults < global < local)
     ├── domain/                 # Config and Script types
     ├── scripts/                # Script discovery and running
-    │   ├── discover.go         # Finds the nearest package.json and justfile
+    │   ├── discover.go         # Finds the nearest file of each source
     │   ├── packagejson.go      # package.json scripts, in file order
     │   ├── runners.go          # Supported runners (bun, npm, yarn, pnpm, turbo) and their call parsers
     │   ├── calls.go            # Resolves script calls to nested scripts, recursively
     │   ├── workspace.go        # Monorepo root, workspaces, filters, turbo.json
     │   ├── justfile.go         # justfile recipe parser
+    │   ├── makefile.go         # Makefile target parser
+    │   ├── taskfile.go         # Taskfile (go-task) parser
+    │   ├── moon.go             # moon.yml + inherited .moon tasks parser
+    │   ├── mise.go             # mise.toml tasks and mise file tasks
+    │   ├── yaml.go             # YAML helpers (entries with line spans)
     │   └── run.go              # Runs a script with the terminal attached
     ├── ui/                     # Bubble Tea components
     │   ├── script_picker.go    # Search + list + preview picker

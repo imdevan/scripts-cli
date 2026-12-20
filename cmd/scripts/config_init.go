@@ -75,7 +75,7 @@ func renderConfigTemplate(cfg domain.Config) string {
 	builder.WriteString("\n# Scripts\n")
 	builder.WriteString("# Package manager that runs package.json scripts (<manager> run <script>): bun, npm, pnpm, yarn, ...\n")
 	builder.WriteString(fmt.Sprintf("# js_package_manager = %q\n", cfg.JSPackageManager))
-	builder.WriteString("# c or y copies the selected script: true copies the full command (bun run <script>, just <recipe>), false only the name\n")
+	builder.WriteString("# c or y copies the selected script: true copies the full command (bun run <script>, just <recipe>, make <target>, ...), false only the name\n")
 	builder.WriteString(fmt.Sprintf("# copy_with_package_manager = %t\n", cfg.CopyWithPackageManager))
 	builder.WriteString("# close the picker after copying a script\n")
 	builder.WriteString(fmt.Sprintf("# close_on_copy = %t\n", cfg.CloseOnCopy))

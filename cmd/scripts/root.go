@@ -121,7 +121,7 @@ func runPicker(opts *rootOptions) error {
 		fmt.Fprintf(os.Stderr, "warning: %v\n", err)
 	}
 	if len(found) == 0 {
-		return errors.New("no scripts found: no package.json or justfile in this directory or its parents")
+		return errors.New("no scripts found: no package.json, justfile, Makefile, Taskfile, moon.yml, or mise config in this directory or its parents")
 	}
 
 	theme := ui.ThemeFromConfig(cfg)
