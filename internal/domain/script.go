@@ -10,10 +10,12 @@ const (
 	SourceJust ScriptSource = "just"
 	// SourceMake is a target in a Makefile.
 	SourceMake ScriptSource = "make"
+	// SourceTask is a task in a Taskfile (go-task).
+	SourceTask ScriptSource = "task"
 )
 
-// Script is one runnable entry: a package.json script, a just recipe,
-// or a make target.
+// Script is one runnable entry: a package.json script, a just recipe, a
+// make target, or a task (go-task).
 type Script struct {
 	// Name is what the user picks and what is passed to the runner.
 	Name string

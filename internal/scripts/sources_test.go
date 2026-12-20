@@ -66,11 +66,65 @@ func TestParseMakefileKeepsRecipeFromLaterRule(t *testing.T) {
 	}
 }
 
+func TestParseTaskfile(t *testing.T) {
+	content := `version: '3'
+
+vars:
+  NAME: app
+
+tasks:
+  build:
+    desc: Build the app
+    cmds:
+      - go build ./...
+      - cmd: echo built
+      - task: lint
+
+  lint: golangci-lint run
+
+  _helper:
+    internal: true
+    cmds: [echo hidden]
+
+  fmt:
+    summary: |
+      Format the code.
+      Long summary.
+    cmd: gofmt -w .
+
+  # trailing comment
+includes:
+  docs: ./docs
+`
+	got, err := parseTaskfile("/r/Taskfile.yml", []byte(content))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"build", "lint", "fmt"}; !reflect.DeepEqual(names(got), want) {
+		t.Fatalf("names = %v, want %v", names(got), want)
+	}
+	build := got[0]
+	if build.Description != "Build the app" || build.Command != "go build ./...\necho built\ntask lint" {
+		t.Fatalf("build = %+v", build)
+	}
+	if build.Line != 7 || build.EndLine != 12 || len(build.Definition) != 6 {
+		t.Fatalf("build lines = %d-%d %q", build.Line, build.EndLine, build.Definition)
+	}
+	if got[1].Command != "golangci-lint run" {
+		t.Fatalf("lint = %+v", got[1])
+	}
+	fmt := got[2]
+	if fmt.Description != "Format the code." || fmt.Command != "gofmt -w ." || fmt.EndLine != 24 {
+		t.Fatalf("fmt = %+v", fmt)
+	}
+}
+
 func TestDiscoverAllSources(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, filepath.Join(root, "package.json"), `{"scripts": {"dev": "vite"}}`)
 	writeFile(t, filepath.Join(root, "justfile"), "fmt:\n    gofmt -w .\n")
 	writeFile(t, filepath.Join(root, "Makefile"), "build:\n\tgo build\n")
+	writeFile(t, filepath.Join(root, "Taskfile.yml"), "version: '3'\ntasks:\n  lint: golangci-lint run\n")
 	sub := filepath.Join(root, "src")
 	if err := os.MkdirAll(sub, 0o755); err != nil {
 		t.Fatal(err)
@@ -83,7 +137,7 @@ func TestDiscoverAllSources(t *testing.T) {
 	for _, s := range got {
 		sources = append(sources, s.Source)
 	}
-	want := []domain.ScriptSource{domain.SourcePackageJSON, domain.SourceJust, domain.SourceMake}
+	want := []domain.ScriptSource{domain.SourcePackageJSON, domain.SourceJust, domain.SourceMake, domain.SourceTask}
 	if !reflect.DeepEqual(sources, want) {
 		t.Fatalf("sources = %v, want %v", sources, want)
 	}
@@ -97,6 +151,8 @@ func TestRunArgsTaskRunners(t *testing.T) {
 	}{
 		{domain.Script{Name: "build", Source: domain.SourceMake, File: "/r/Makefile", Dir: "/r"},
 			[]string{"make", "--no-print-directory", "-C", "/r", "-f", "/r/Makefile", "build"}, "make build"},
+		{domain.Script{Name: "lint", Source: domain.SourceTask, File: "/r/Taskfile.yml", Dir: "/r"},
+			[]string{"task", "--taskfile", "/r/Taskfile.yml", "lint"}, "task lint"},
 	}
 	for _, c := range cases {
 		if got := RunArgs(c.script, ""); !reflect.DeepEqual(got, c.args) {

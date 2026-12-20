@@ -50,6 +50,8 @@ func RunArgs(s domain.Script, packageManager string) []string {
 		return []string{"just", "--justfile", s.File, "--working-directory", s.Dir, s.Name}
 	case domain.SourceMake:
 		return []string{"make", "--no-print-directory", "-C", s.Dir, "-f", s.File, s.Name}
+	case domain.SourceTask:
+		return []string{"task", "--taskfile", s.File, s.Name}
 	default:
 		if strings.TrimSpace(packageManager) == "" {
 			packageManager = domain.DefaultJSPackageManager
@@ -61,7 +63,7 @@ func RunArgs(s domain.Script, packageManager string) []string {
 // DisplayCommand is the short form of RunArgs shown to the user.
 func DisplayCommand(s domain.Script, packageManager string) string {
 	switch s.Source {
-	case domain.SourceJust, domain.SourceMake:
+	case domain.SourceJust, domain.SourceMake, domain.SourceTask:
 		return string(s.Source) + " " + s.Name
 	}
 	return strings.Join(RunArgs(s, packageManager), " ")

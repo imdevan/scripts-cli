@@ -35,6 +35,7 @@ type PickerStyles struct {
 const (
 	BadgeJust    = string(domain.SourceJust)
 	BadgeMake    = string(domain.SourceMake)
+	BadgeTask    = string(domain.SourceTask)
 	BadgePackage = "package"
 )
 
@@ -68,6 +69,7 @@ func NewPickerStyles(theme Theme) PickerStyles {
 			BadgeJust:    lipgloss.NewStyle().Foreground(theme.Tags),
 			BadgePackage: lipgloss.NewStyle().Foreground(theme.Flags),
 			BadgeMake:    lipgloss.NewStyle().Foreground(theme.Primary),
+			BadgeTask:    lipgloss.NewStyle().Foreground(theme.Secondary),
 		},
 		badgeDefault: muted,
 	}

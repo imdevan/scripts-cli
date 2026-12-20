@@ -1,5 +1,6 @@
 // Package scripts finds the scripts that can be run from a directory:
-// package.json scripts, justfile recipes, and Makefile targets.
+// package.json scripts, justfile recipes, Makefile targets, and
+// go-task tasks.
 package scripts
 
 import (
@@ -18,9 +19,9 @@ var justfileNames = []string{"justfile", "Justfile", ".justfile", "JUSTFILE"}
 
 // Discover returns the scripts available from dir: the scripts of the
 // nearest package.json, the recipes of the nearest justfile, the targets of
-// the nearest Makefile, each found by walking up from dir. Inside a monorepo
-// the package.json is the root's: workspace scripts are shown as the calls
-// of the root scripts, not listed.
+// the nearest Makefile, and the tasks of the nearest Taskfile, each found by
+// walking up from dir. Inside a monorepo the package.json is the root's:
+// workspace scripts are shown as the calls of the root scripts, not listed.
 func Discover(dir string) ([]domain.Script, error) {
 	var all []domain.Script
 	var errs []error
@@ -63,6 +64,7 @@ type fileSource struct {
 // fileSources are the single-file task runners, in listing order.
 var fileSources = []fileSource{
 	{names: makefileNames, load: LoadMakefile},
+	{names: taskfileNames, load: LoadTaskfile},
 }
 
 // monorepoManifest returns the root package.json of the monorepo that
