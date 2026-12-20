@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"runtime/debug"
 	"strings"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/scripts-cli/internal/adapters/clipboard"
+	"github.com/scripts-cli/internal/adapters/editor"
 	"github.com/scripts-cli/internal/adapters/tty"
 	"github.com/scripts-cli/internal/config"
 	"github.com/scripts-cli/internal/domain"
@@ -139,6 +141,9 @@ func runPicker(opts *rootOptions) error {
 		},
 		Copy:        clipboard.Adapter{}.WriteText,
 		CloseOnCopy: cfg.CloseOnCopy,
+		Open: func(s domain.Script) (*exec.Cmd, error) {
+			return editor.New(cfg.Editor).CommandAtLine(s.File, s.Line)
+		},
 	})
 
 	final, err := tea.NewProgram(picker, tty.GetProgramOptions(tea.WithoutSignalHandler())...).Run()

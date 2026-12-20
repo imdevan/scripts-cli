@@ -52,6 +52,29 @@ func (a Adapter) OpenAtLine(path string, line int) error {
 	return a.Open(path)
 }
 
+// CommandAtLine builds, without running, the editor command that opens a
+// file at a line. Stdio is left unset so a caller such as tea.ExecProcess
+// can attach the terminal.
+func (a Adapter) CommandAtLine(path string, line int) (*exec.Cmd, error) {
+	fields := strings.Fields(ResolveCommand(a.Command))
+	if len(fields) == 0 {
+		return nil, errors.New("editor command is required")
+	}
+	args := fields[1:]
+	command := fields[0]
+	switch {
+	case line <= 0:
+		args = append(args, path)
+	case IsVim(command), IsNano(command), IsEmacs(command):
+		args = append(args, fmt.Sprintf("+%d", line), path)
+	case IsVSCode(command):
+		args = append(args, "-g", fmt.Sprintf("%s:%d", path, line))
+	default:
+		args = append(args, path)
+	}
+	return exec.Command(command, args...), nil
+}
+
 // OpenAtEnd opens a file and positions the cursor at the end when supported.
 func (a Adapter) OpenAtEnd(path string) error {
 	command := ResolveCommand(a.Command)

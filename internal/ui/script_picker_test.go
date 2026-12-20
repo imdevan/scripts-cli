@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"errors"
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -203,5 +205,40 @@ func TestPickerCopyTypesInSearch(t *testing.T) {
 	m = press(m, "tab", "c")
 	if len(copied) != 0 || m.search.Value() != "c" {
 		t.Fatalf("copied = %v, search = %q", copied, m.search.Value())
+	}
+}
+
+func TestPickerOpenRunsEditorForSelectedScript(t *testing.T) {
+	theme := ThemeFromConfig(domain.DefaultConfig())
+	var opened []string
+	m := NewScriptPicker(testScripts(), theme, ScriptPickerOptions{
+		DefaultFocus: domain.FocusList,
+		Open: func(s domain.Script) (*exec.Cmd, error) {
+			opened = append(opened, s.Name)
+			return exec.Command("true"), nil
+		},
+	})
+	next, _ := m.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
+	m = next.(ScriptPicker)
+	m = press(m, "j")
+	next, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("o")})
+	m = next.(ScriptPicker)
+	if len(opened) != 1 || opened[0] != "dev" || cmd == nil {
+		t.Fatalf("opened = %v, cmd nil = %v; want [dev] and an exec cmd", opened, cmd == nil)
+	}
+	if m.done {
+		t.Fatal("open should keep the picker running")
+	}
+	next, _ = m.Update(editorClosedMsg{err: errors.New("boom")})
+	if !strings.Contains(next.(ScriptPicker).View(), "open failed") {
+		t.Fatal("expected an open failure notice")
+	}
+}
+
+func TestPickerOpenTypesInSearch(t *testing.T) {
+	m := newTestPicker(domain.FocusSearch)
+	m = press(m, "o")
+	if m.search.Value() != "o" {
+		t.Fatalf("search = %q, want o", m.search.Value())
 	}
 }

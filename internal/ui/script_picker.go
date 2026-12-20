@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"os/exec"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/help"
@@ -35,7 +36,13 @@ type ScriptPickerOptions struct {
 	Copy func(string) error
 	// CloseOnCopy quits the picker after a successful copy.
 	CloseOnCopy bool
+	// Open builds the command that opens a script's file at its line in
+	// the editor; nil disables o.
+	Open func(domain.Script) (*exec.Cmd, error)
 }
+
+// editorClosedMsg reports that the editor opened with o has exited.
+type editorClosedMsg struct{ err error }
 
 // pickerFocus is where keystrokes go.
 type pickerFocus int
@@ -48,6 +55,7 @@ const (
 type pickerKeys struct {
 	Run         key.Binding
 	Copy        key.Binding
+	Open        key.Binding
 	ToggleFocus key.Binding
 	SearchNav   key.Binding
 	ListNav     key.Binding
@@ -70,6 +78,7 @@ func newPickerKeys() pickerKeys {
 	return pickerKeys{
 		Run:         key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "run")),
 		Copy:        key.NewBinding(key.WithKeys("c", "y"), key.WithHelp("c/y", "copy")),
+		Open:        key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "open file")),
 		ToggleFocus: key.NewBinding(key.WithKeys("esc", "tab"), key.WithHelp("esc/tab", "switch focus")),
 		SearchNav:   key.NewBinding(key.WithKeys("up", "down"), key.WithHelp("↑/↓", "move")),
 		ListNav:     key.NewBinding(key.WithKeys("up", "down", "k", "j"), key.WithHelp("↑/↓/j/k", "move")),
@@ -126,6 +135,7 @@ type ScriptPicker struct {
 	copyText    func(domain.Script) string
 	copy        func(string) error
 	closeOnCopy bool
+	open        func(domain.Script) (*exec.Cmd, error)
 	// copied is the text copied when the picker closed on copy.
 	copied string
 	// notice is a one-off message shown in the status line (copy result).
@@ -152,11 +162,13 @@ func NewScriptPicker(scripts []domain.Script, theme Theme, opts ScriptPickerOpti
 		copyText:    opts.CopyText,
 		copy:        opts.Copy,
 		closeOnCopy: opts.CloseOnCopy,
+		open:        opts.Open,
 	}
 	if m.copyText == nil {
 		m.copyText = func(s domain.Script) string { return s.Name }
 	}
 	m.keys.Copy.SetEnabled(m.copy != nil)
+	m.keys.Open.SetEnabled(m.open != nil)
 	if m.maxHeight <= 0 {
 		m.maxHeight = InlineMaxHeight
 	}
@@ -272,6 +284,11 @@ func (m ScriptPicker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.resize(msg.Width, msg.Height)
 		return m, nil
+	case editorClosedMsg:
+		if msg.err != nil {
+			m.notice = "open failed: " + msg.err.Error()
+		}
+		return m, nil
 	case tea.KeyMsg:
 		m.notice = ""
 		switch {
@@ -342,6 +359,8 @@ func (m ScriptPicker) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.quit()
 	case key.Matches(msg, m.keys.Copy):
 		return m.copySelected()
+	case key.Matches(msg, m.keys.Open):
+		return m.openSelected()
 	case key.Matches(msg, m.keys.ToSearch):
 		m.setFocus(focusSearch)
 		return m, textinput.Blink
@@ -387,6 +406,21 @@ func (m ScriptPicker) copySelected() (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// openSelected suspends the picker and opens the selected script's file at
+// its line in the editor; the picker resumes when the editor exits.
+func (m ScriptPicker) openSelected() (tea.Model, tea.Cmd) {
+	item, ok := m.list.SelectedItem().(ScriptItem)
+	if !ok {
+		return m, nil
+	}
+	cmd, err := m.open(item.Script)
+	if err != nil {
+		m.notice = "open failed: " + err.Error()
+		return m, nil
+	}
+	return m, tea.ExecProcess(cmd, func(err error) tea.Msg { return editorClosedMsg{err: err} })
+}
+
 func (m ScriptPicker) quit() (tea.Model, tea.Cmd) {
 	m.done = true
 	return m, tea.Quit
@@ -397,7 +431,7 @@ func (m ScriptPicker) shortHelpKeys() []key.Binding {
 	if m.focus == focusSearch {
 		all = []key.Binding{m.keys.Run, m.keys.SearchNav, m.keys.ToggleFocus, m.keys.ForceQuit}
 	} else {
-		all = []key.Binding{m.keys.Run, m.keys.Copy, m.keys.ListNav, m.keys.ToggleFocus, m.keys.Quit, m.keys.Help}
+		all = []key.Binding{m.keys.Run, m.keys.Copy, m.keys.Open, m.keys.ListNav, m.keys.ToggleFocus, m.keys.Quit, m.keys.Help}
 	}
 	var keep int
 	switch m.responsive.Breakpoint() {
@@ -413,7 +447,7 @@ func (m ScriptPicker) shortHelpKeys() []key.Binding {
 
 func (m ScriptPicker) fullHelpKeys() [][]key.Binding {
 	return [][]key.Binding{
-		{m.keys.Run, m.keys.Copy, m.keys.ToggleFocus, m.keys.ToSearch, m.keys.Quit},
+		{m.keys.Run, m.keys.Copy, m.keys.Open, m.keys.ToggleFocus, m.keys.ToSearch, m.keys.Quit},
 		{m.keys.ListNav, m.keys.ListPage, m.keys.SearchNav},
 		{m.keys.ScrollDown, m.keys.HalfDown, m.keys.previewDown},
 	}

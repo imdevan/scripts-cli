@@ -78,6 +78,7 @@ The picker opens with the search focused (see `default_focus`).
 | `shift+↑` / `shift+↓` | Scroll the preview | Scroll the preview |
 | `?` | | More help |
 | `c` / `y` | Typed into the search | Copy the selected script to the clipboard (see `copy_with_package_manager`, `close_on_copy`) |
+| `o` | Typed into the search | Open the selected script's file at its line in `editor`; the picker resumes when the editor exits |
 | `q` | Typed into the search | Quit |
 | `ctrl+c` | Quit | Quit |
 
@@ -94,7 +95,7 @@ Configuration is stored at `$XDG_CONFIG_HOME/scripts/config.toml` (typically `~/
 | `close_on_copy` | bool | `true` | Close the picker after `c` or `y` copies a script |
 | `default_focus` | string | `search` | Where keys go when the picker opens: `search` or `list` |
 | `list_spacing` | string | `compact` | List density: `compact` (name only), `tight` (name + description), `space` (with spacing) |
-| `editor` | string | `nvim` | Editor opened by `scripts config` |
+| `editor` | string | `nvim` | Editor opened by `scripts config` and by `o` in the picker |
 | `headings`, `primary`, `secondary`, `text`, `text_highlight`, `description_highlight`, `tags`, `flags`, `muted`, `border` | string | | Theme colors |
 | `match` | string | `03` | Color of the characters matched by the search |
 
