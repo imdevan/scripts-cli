@@ -2,6 +2,7 @@
 editor = "nvim"
 
 # CLI behavior
+# false prints the scripts as a list instead of opening the picker (same as --list)
 interactive_default = true
 
 # Scripts

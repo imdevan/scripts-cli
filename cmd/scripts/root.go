@@ -10,6 +10,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 
 	"github.com/scripts-cli/internal/adapters/clipboard"
 	"github.com/scripts-cli/internal/adapters/editor"
@@ -32,6 +33,7 @@ var (
 type rootOptions struct {
 	configPath  string
 	showVersion bool
+	list        bool
 }
 
 var rootCmd = newRootCmd()
@@ -72,6 +74,16 @@ func newRootCmd() *cobra.Command {
 	// 	name: Meta
 	//	flags: version
 	cmd.Flags().BoolVarP(&opts.showVersion, "version", "v", false, "print version information")
+
+	// @docs-flag-group
+	//
+	// 	name: Output
+	// 	description:
+	//
+	// 		Print the scripts as a plain list instead of opening the picker.
+	// 		Also the default when interactive_default = false.
+	//	flags: list
+	cmd.Flags().BoolVarP(&opts.list, "list", "l", false, "print the scripts as a list instead of opening the picker")
 
 	cmd.AddCommand(newConfigCmd())
 	cmd.AddCommand(newCompletionCmd())
@@ -125,6 +137,12 @@ func runPicker(opts *rootOptions) error {
 	}
 
 	theme := ui.ThemeFromConfig(cfg)
+	if opts.list || !cfg.InteractiveDefault {
+		width, _, _ := term.GetSize(int(os.Stdout.Fd()))
+		fmt.Fprint(os.Stdout, ui.RenderScriptList(found, ui.NewPickerStyles(theme), cfg.JSPackageManager, width))
+		return nil
+	}
+
 	picker := ui.NewScriptPicker(found, theme, ui.ScriptPickerOptions{
 		Spacing:        cfg.ListSpacing,
 		DefaultFocus:   cfg.DefaultFocus,

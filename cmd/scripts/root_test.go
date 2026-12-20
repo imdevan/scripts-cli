@@ -23,6 +23,17 @@ func TestRootCommandHasConfig(t *testing.T) {
 	}
 }
 
+func TestRootCommandListFlag(t *testing.T) {
+	cmd := newRootCmd()
+	flag := cmd.Flags().Lookup("list")
+	if flag == nil {
+		t.Fatal("expected --list flag to be registered")
+	}
+	if flag.Shorthand != "l" {
+		t.Errorf("expected --list shorthand -l, got %q", flag.Shorthand)
+	}
+}
+
 func TestResolvedVersion(t *testing.T) {
 	ver := resolvedVersion()
 	if ver == "" {

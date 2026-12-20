@@ -71,6 +71,7 @@ func renderConfigTemplate(cfg domain.Config) string {
 	builder.WriteString("# General\n")
 	builder.WriteString(fmt.Sprintf("# editor = %q\n", cfg.Editor))
 	builder.WriteString("\n# CLI behavior\n")
+	builder.WriteString("# false prints the scripts as a list instead of opening the picker (same as --list)\n")
 	builder.WriteString(fmt.Sprintf("# interactive_default = %t\n", cfg.InteractiveDefault))
 	builder.WriteString("\n# Scripts\n")
 	builder.WriteString("# Package manager that runs package.json scripts (<manager> run <script>): bun, npm, pnpm, yarn, ...\n")

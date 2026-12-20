@@ -29,6 +29,15 @@ Define a config.toml file to use instead of the global one.
 |------|------|-------------|
 | -v, --version | bool | print version information |
 
+### Output
+
+Print the scripts as a plain list instead of opening the picker.
+Also the default when interactive_default = false.
+
+| Flag | Type | Description |
+|------|------|-------------|
+| -l, --list | bool | print the scripts as a list instead of opening the picker |
+
 
 ## Available Commands
 

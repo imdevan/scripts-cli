@@ -1,6 +1,6 @@
 ---
 title: scripts
-description: Pick and run the scripts of the current package: package.json scripts and justfile recipes, with fuzzy search and a preview of what each one runs, including the scripts each one calls (bun, npm, yarn, pnpm, turbo).
+description: Easily see and run your project scripts.
 ---
 
 
@@ -23,6 +23,7 @@ Like `just --choose`, for all of the things!
 
 ```bash
 scripts                         # Pick a script from the current package and run it
+scripts --list                  # Print the scripts as a list (-l); also the default when interactive_default = false
 scripts --config ./my.toml      # Use a specific config file
 scripts config                  # View or edit configuration
 scripts config init             # Generate default config file

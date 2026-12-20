@@ -10,7 +10,7 @@ A project-local `.scripts/config.toml` overrides the global file.
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `editor` | string | `nvim` | Editor used by `scripts config` and by `o` in the picker |
-| `interactive_default` | bool | `true` | Reserved for interactive defaults |
+| `interactive_default` | bool | `true` | `true` opens the picker; `false` prints the scripts as a list (like `--list`) |
 
 ### Scripts
 
