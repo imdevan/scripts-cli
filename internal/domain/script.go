@@ -14,10 +14,12 @@ const (
 	SourceTask ScriptSource = "task"
 	// SourceMoon is a task in a moon project's moon.yml.
 	SourceMoon ScriptSource = "moon"
+	// SourceMise is a task in a mise config file or a mise file task.
+	SourceMise ScriptSource = "mise"
 )
 
 // Script is one runnable entry: a package.json script, a just recipe, a
-// make target, or a task (go-task, moon).
+// make target, or a task (go-task, moon, mise).
 type Script struct {
 	// Name is what the user picks and what is passed to the runner.
 	Name string

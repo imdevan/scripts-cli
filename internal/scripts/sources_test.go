@@ -180,6 +180,76 @@ func TestLoadMoonProjectUsesID(t *testing.T) {
 	}
 }
 
+func TestLoadMise(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "mise.toml"), `[tools]
+node = "22"
+
+[tasks]
+lint = "eslint ."
+"fmt:check" = ["prettier --check .", "gofmt -l ."]
+
+[tasks.build]
+description = "Build it"
+run = "go build ./..."
+depends = ["lint"]
+
+[tasks.build.env]
+CGO_ENABLED = "0"
+
+[tasks.hidden]
+run = "echo"
+hide = true
+
+[tasks.ci]
+run = [{ task = "build" }, "echo done"]
+`)
+	writeFile(t, filepath.Join(dir, "mise.local.toml"), "[tasks.lint]\nrun = \"eslint --fix .\"\n")
+	writeFile(t, filepath.Join(dir, "mise-tasks", "deploy"), "#!/usr/bin/env bash\n#MISE description=\"Deploy it\"\nset -e\necho deploy\n")
+	writeFile(t, filepath.Join(dir, "mise-tasks", "test", "_default"), "#!/bin/sh\ngo test ./...\n")
+	writeFile(t, filepath.Join(dir, "mise-tasks", "test", "unit"), "#!/bin/sh\ngo test -short ./...\n")
+	writeFile(t, filepath.Join(dir, "mise-tasks", "notes.md"), "not executable\n")
+	for _, f := range []string{"deploy", "test/_default", "test/unit"} {
+		if err := os.Chmod(filepath.Join(dir, "mise-tasks", f), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if !HasMiseConfig(dir) || findMiseDir(filepath.Join(dir, "mise-tasks", "test")) != dir {
+		t.Fatal("mise config not found")
+	}
+	got, err := LoadMise(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"lint", "fmt:check", "build", "ci", "deploy", "test", "test:unit"}; !reflect.DeepEqual(names(got), want) {
+		t.Fatalf("names = %v, want %v", names(got), want)
+	}
+	byName := map[string]domain.Script{}
+	for _, s := range got {
+		byName[s.Name] = s
+	}
+	if lint := byName["lint"]; lint.Command != "eslint --fix ." || filepath.Base(lint.File) != "mise.local.toml" {
+		t.Fatalf("lint = %+v", lint)
+	}
+	if fc := byName["fmt:check"]; fc.Command != "prettier --check .\ngofmt -l ." || fc.Line != 6 {
+		t.Fatalf("fmt:check = %+v", fc)
+	}
+	build := byName["build"]
+	if build.Description != "Build it" || build.Command != "go build ./...\n# depends: lint" || build.Line != 8 || build.EndLine != 14 {
+		t.Fatalf("build = %+v", build)
+	}
+	if ci := byName["ci"]; ci.Command != "mise run build\necho done" {
+		t.Fatalf("ci = %+v", ci)
+	}
+	if deploy := byName["deploy"]; deploy.Description != "Deploy it" || deploy.Command != "set -e\necho deploy" || deploy.Dir != dir {
+		t.Fatalf("deploy = %+v", deploy)
+	}
+	if args := RunArgs(byName["test:unit"], ""); !reflect.DeepEqual(args, []string{"mise", "run", "test:unit"}) {
+		t.Fatalf("RunArgs = %v", args)
+	}
+}
+
 func TestDiscoverAllSources(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, filepath.Join(root, "package.json"), `{"scripts": {"dev": "vite"}}`)
@@ -187,6 +257,7 @@ func TestDiscoverAllSources(t *testing.T) {
 	writeFile(t, filepath.Join(root, "Makefile"), "build:\n\tgo build\n")
 	writeFile(t, filepath.Join(root, "Taskfile.yml"), "version: '3'\ntasks:\n  lint: golangci-lint run\n")
 	writeFile(t, filepath.Join(root, "moon.yml"), "tasks:\n  check:\n    command: tsc\n")
+	writeFile(t, filepath.Join(root, ".mise.toml"), "[tasks.ci]\nrun = \"echo ci\"\n")
 	sub := filepath.Join(root, "src")
 	if err := os.MkdirAll(sub, 0o755); err != nil {
 		t.Fatal(err)
@@ -199,7 +270,7 @@ func TestDiscoverAllSources(t *testing.T) {
 	for _, s := range got {
 		sources = append(sources, s.Source)
 	}
-	want := []domain.ScriptSource{domain.SourcePackageJSON, domain.SourceJust, domain.SourceMake, domain.SourceTask, domain.SourceMoon}
+	want := []domain.ScriptSource{domain.SourcePackageJSON, domain.SourceJust, domain.SourceMake, domain.SourceTask, domain.SourceMoon, domain.SourceMise}
 	if !reflect.DeepEqual(sources, want) {
 		t.Fatalf("sources = %v, want %v", sources, want)
 	}
@@ -217,6 +288,8 @@ func TestRunArgsTaskRunners(t *testing.T) {
 			[]string{"task", "--taskfile", "/r/Taskfile.yml", "lint"}, "task lint"},
 		{domain.Script{Name: "check", Source: domain.SourceMoon, Project: "web"},
 			[]string{"moon", "run", "web:check"}, "moon run web:check"},
+		{domain.Script{Name: "ci", Source: domain.SourceMise},
+			[]string{"mise", "run", "ci"}, "mise run ci"},
 	}
 	for _, c := range cases {
 		if got := RunArgs(c.script, ""); !reflect.DeepEqual(got, c.args) {

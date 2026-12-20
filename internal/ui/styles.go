@@ -37,6 +37,7 @@ const (
 	BadgeMake    = string(domain.SourceMake)
 	BadgeTask    = string(domain.SourceTask)
 	BadgeMoon    = string(domain.SourceMoon)
+	BadgeMise    = string(domain.SourceMise)
 	BadgePackage = "package"
 )
 
@@ -72,6 +73,7 @@ func NewPickerStyles(theme Theme) PickerStyles {
 			BadgeMake:    lipgloss.NewStyle().Foreground(theme.Primary),
 			BadgeTask:    lipgloss.NewStyle().Foreground(theme.Secondary),
 			BadgeMoon:    lipgloss.NewStyle().Foreground(theme.DescriptionHighlight),
+			BadgeMise:    lipgloss.NewStyle().Foreground(theme.TextHighlight),
 		},
 		badgeDefault: muted,
 	}

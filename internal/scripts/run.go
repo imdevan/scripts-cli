@@ -54,6 +54,8 @@ func RunArgs(s domain.Script, packageManager string) []string {
 		return []string{"task", "--taskfile", s.File, s.Name}
 	case domain.SourceMoon:
 		return []string{"moon", "run", moonTarget(s)}
+	case domain.SourceMise:
+		return []string{"mise", "run", s.Name}
 	default:
 		if strings.TrimSpace(packageManager) == "" {
 			packageManager = domain.DefaultJSPackageManager
