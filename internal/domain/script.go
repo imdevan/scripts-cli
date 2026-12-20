@@ -12,10 +12,12 @@ const (
 	SourceMake ScriptSource = "make"
 	// SourceTask is a task in a Taskfile (go-task).
 	SourceTask ScriptSource = "task"
+	// SourceMoon is a task in a moon project's moon.yml.
+	SourceMoon ScriptSource = "moon"
 )
 
 // Script is one runnable entry: a package.json script, a just recipe, a
-// make target, or a task (go-task).
+// make target, or a task (go-task, moon).
 type Script struct {
 	// Name is what the user picks and what is passed to the runner.
 	Name string
@@ -30,6 +32,8 @@ type Script struct {
 	Params []string
 	// Dir is the directory the defining file lives in.
 	Dir string
+	// Project is the moon project id the task belongs to (moon only).
+	Project string
 	// File is the path of the defining file.
 	File string
 	// Line and EndLine are the 1-indexed lines of the definition in File.

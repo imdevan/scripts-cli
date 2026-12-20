@@ -52,6 +52,8 @@ func RunArgs(s domain.Script, packageManager string) []string {
 		return []string{"make", "--no-print-directory", "-C", s.Dir, "-f", s.File, s.Name}
 	case domain.SourceTask:
 		return []string{"task", "--taskfile", s.File, s.Name}
+	case domain.SourceMoon:
+		return []string{"moon", "run", moonTarget(s)}
 	default:
 		if strings.TrimSpace(packageManager) == "" {
 			packageManager = domain.DefaultJSPackageManager
@@ -67,4 +69,12 @@ func DisplayCommand(s domain.Script, packageManager string) string {
 		return string(s.Source) + " " + s.Name
 	}
 	return strings.Join(RunArgs(s, packageManager), " ")
+}
+
+// moonTarget is a moon task's target: project:task.
+func moonTarget(s domain.Script) string {
+	if s.Project == "" {
+		return s.Name
+	}
+	return s.Project + ":" + s.Name
 }

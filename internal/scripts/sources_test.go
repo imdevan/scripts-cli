@@ -119,12 +119,74 @@ includes:
 	}
 }
 
+func TestLoadMoonProject(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, ".moon", "workspace.yml"), "projects:\n  - 'apps/*'\n")
+	writeFile(t, filepath.Join(root, ".moon", "tasks.yml"), `tasks:
+  lint:
+    command: eslint .
+  build:
+    command: global-build
+`)
+	project := filepath.Join(root, "apps", "web")
+	writeFile(t, filepath.Join(project, "moon.yml"), `language: typescript
+
+tasks:
+  build:
+    description: Build the web app
+    command: vite build
+    args: [--mode, production]
+    deps: ['~:gen']
+  gen:
+    script: 'bun run gen && echo ok'
+  secret:
+    command: echo
+    options:
+      internal: true
+`)
+	got, err := LoadMoonProject(filepath.Join(project, "moon.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"build", "gen", "lint"}; !reflect.DeepEqual(names(got), want) {
+		t.Fatalf("names = %v, want %v", names(got), want)
+	}
+	build := got[0]
+	if build.Project != "web" || build.Description != "Build the web app" ||
+		build.Command != "vite build --mode production\n# deps: ~:gen" || build.Line != 4 {
+		t.Fatalf("build = %+v", build)
+	}
+	if got[1].Command != "bun run gen && echo ok" {
+		t.Fatalf("gen = %+v", got[1])
+	}
+	lint := got[2]
+	if lint.Dir != project || lint.Project != "web" || lint.File != filepath.Join(root, ".moon", "tasks.yml") {
+		t.Fatalf("lint = %+v", lint)
+	}
+	if args := RunArgs(build, ""); !reflect.DeepEqual(args, []string{"moon", "run", "web:build"}) {
+		t.Fatalf("RunArgs = %v", args)
+	}
+}
+
+func TestLoadMoonProjectUsesID(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "moon.yml"), "id: site\ntasks:\n  dev:\n    command: vite\n")
+	got, err := LoadMoonProject(filepath.Join(dir, "moon.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Project != "site" {
+		t.Fatalf("got %+v", got)
+	}
+}
+
 func TestDiscoverAllSources(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, filepath.Join(root, "package.json"), `{"scripts": {"dev": "vite"}}`)
 	writeFile(t, filepath.Join(root, "justfile"), "fmt:\n    gofmt -w .\n")
 	writeFile(t, filepath.Join(root, "Makefile"), "build:\n\tgo build\n")
 	writeFile(t, filepath.Join(root, "Taskfile.yml"), "version: '3'\ntasks:\n  lint: golangci-lint run\n")
+	writeFile(t, filepath.Join(root, "moon.yml"), "tasks:\n  check:\n    command: tsc\n")
 	sub := filepath.Join(root, "src")
 	if err := os.MkdirAll(sub, 0o755); err != nil {
 		t.Fatal(err)
@@ -137,7 +199,7 @@ func TestDiscoverAllSources(t *testing.T) {
 	for _, s := range got {
 		sources = append(sources, s.Source)
 	}
-	want := []domain.ScriptSource{domain.SourcePackageJSON, domain.SourceJust, domain.SourceMake, domain.SourceTask}
+	want := []domain.ScriptSource{domain.SourcePackageJSON, domain.SourceJust, domain.SourceMake, domain.SourceTask, domain.SourceMoon}
 	if !reflect.DeepEqual(sources, want) {
 		t.Fatalf("sources = %v, want %v", sources, want)
 	}
@@ -153,6 +215,8 @@ func TestRunArgsTaskRunners(t *testing.T) {
 			[]string{"make", "--no-print-directory", "-C", "/r", "-f", "/r/Makefile", "build"}, "make build"},
 		{domain.Script{Name: "lint", Source: domain.SourceTask, File: "/r/Taskfile.yml", Dir: "/r"},
 			[]string{"task", "--taskfile", "/r/Taskfile.yml", "lint"}, "task lint"},
+		{domain.Script{Name: "check", Source: domain.SourceMoon, Project: "web"},
+			[]string{"moon", "run", "web:check"}, "moon run web:check"},
 	}
 	for _, c := range cases {
 		if got := RunArgs(c.script, ""); !reflect.DeepEqual(got, c.args) {
