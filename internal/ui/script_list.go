@@ -35,12 +35,14 @@ func (i ScriptItem) Description() string {
 // rendered title.
 func (i ScriptItem) FilterValue() string { return i.Script.Name }
 
-// badgeKind maps a source to its badge style.
+// badgeKind maps a source to its badge style: package.json scripts share
+// one style whatever their package manager; task runners are keyed by
+// source.
 func (i ScriptItem) badgeKind() string {
-	if i.Script.Source == domain.SourceJust {
-		return BadgeJust
+	if i.Script.Source == domain.SourcePackageJSON {
+		return BadgePackage
 	}
-	return BadgePackage
+	return string(i.Script.Source)
 }
 
 // NewScriptItems wraps scripts as list items. Package.json scripts are

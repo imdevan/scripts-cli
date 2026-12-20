@@ -1,5 +1,5 @@
 // Package scripts finds the scripts that can be run from a directory:
-// package.json scripts and justfile recipes.
+// package.json scripts, justfile recipes, and Makefile targets.
 package scripts
 
 import (
@@ -17,9 +17,10 @@ const packageJSONName = "package.json"
 var justfileNames = []string{"justfile", "Justfile", ".justfile", "JUSTFILE"}
 
 // Discover returns the scripts available from dir: the scripts of the
-// nearest package.json and the recipes of the nearest justfile, each found
-// by walking up from dir. Inside a monorepo the package.json is the root's:
-// workspace scripts are shown as the calls of the root scripts, not listed.
+// nearest package.json, the recipes of the nearest justfile, the targets of
+// the nearest Makefile, each found by walking up from dir. Inside a monorepo
+// the package.json is the root's: workspace scripts are shown as the calls
+// of the root scripts, not listed.
 func Discover(dir string) ([]domain.Script, error) {
 	var all []domain.Script
 	var errs []error
@@ -39,7 +40,29 @@ func Discover(dir string) ([]domain.Script, error) {
 		}
 		all = append(all, found...)
 	}
+	for _, src := range fileSources {
+		path := findUp(dir, src.names...)
+		if path == "" {
+			continue
+		}
+		found, err := src.load(path)
+		if err != nil {
+			errs = append(errs, err)
+		}
+		all = append(all, found...)
+	}
 	return all, errors.Join(errs...)
+}
+
+// fileSource is a task runner read from the nearest of its file names.
+type fileSource struct {
+	names []string
+	load  func(path string) ([]domain.Script, error)
+}
+
+// fileSources are the single-file task runners, in listing order.
+var fileSources = []fileSource{
+	{names: makefileNames, load: LoadMakefile},
 }
 
 // monorepoManifest returns the root package.json of the monorepo that

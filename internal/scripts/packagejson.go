@@ -120,25 +120,3 @@ func keyLine(lines []string, key string, from int) int {
 	}
 	return 0
 }
-
-// RunArgs returns the command line that runs a script with the given
-// package manager (package.json) or just (justfile).
-func RunArgs(s domain.Script, packageManager string) []string {
-	switch s.Source {
-	case domain.SourceJust:
-		return []string{"just", "--justfile", s.File, "--working-directory", s.Dir, s.Name}
-	default:
-		if strings.TrimSpace(packageManager) == "" {
-			packageManager = domain.DefaultJSPackageManager
-		}
-		return []string{packageManager, "run", s.Name}
-	}
-}
-
-// DisplayCommand is the short form of RunArgs shown to the user.
-func DisplayCommand(s domain.Script, packageManager string) string {
-	if s.Source == domain.SourceJust {
-		return "just " + s.Name
-	}
-	return strings.Join(RunArgs(s, packageManager), " ")
-}

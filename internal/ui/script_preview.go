@@ -11,8 +11,8 @@ import (
 )
 
 // ScriptPreview shows what a script does in a scrollable viewport: a just
-// recipe as written, or a package.json command with the workspace scripts
-// its turbo tasks run.
+// recipe, make target, or task as written, or a package.json command with
+// the workspace scripts its turbo tasks run.
 type ScriptPreview struct {
 	viewport viewport.Model
 	styles   PickerStyles
@@ -100,10 +100,10 @@ func (p *ScriptPreview) render() {
 	s := p.item.Script
 	var content string
 	switch s.Source {
-	case domain.SourceJust:
-		content = p.renderDefinition(s)
-	default:
+	case domain.SourcePackageJSON:
 		content = p.renderPackageScript(s)
+	default:
+		content = p.renderDefinition(s)
 	}
 	p.viewport.SetContent(content)
 }

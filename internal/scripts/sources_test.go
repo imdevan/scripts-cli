@@ -1,0 +1,109 @@
+package scripts
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+
+	"github.com/scripts-cli/internal/domain"
+)
+
+func TestParseMakefile(t *testing.T) {
+	content := `.PHONY: build test
+VERSION := 1.0
+CC ?= gcc
+export GOFLAGS = -mod=mod
+
+# Build the binary
+build: deps
+	go build ./...
+
+	@echo done
+
+test: ## Run the tests
+	go test ./...
+
+%.o: %.c
+	$(CC) -c $<
+
+deps:
+	go mod download
+
+clean install:
+	rm -rf bin
+
+test: build
+debug: CFLAGS = -g
+`
+	got := parseMakefile("/r/Makefile", content)
+	if want := []string{"build", "test", "deps", "clean", "install"}; !reflect.DeepEqual(names(got), want) {
+		t.Fatalf("names = %v, want %v", names(got), want)
+	}
+	build := got[0]
+	if build.Source != domain.SourceMake || build.Description != "Build the binary" || build.Line != 7 || build.EndLine != 10 {
+		t.Fatalf("build = %+v", build)
+	}
+	if build.Command != "go build ./...\n\n@echo done" {
+		t.Fatalf("build command = %q", build.Command)
+	}
+	if len(build.Definition) != 5 || build.Definition[0] != "# Build the binary" {
+		t.Fatalf("build definition = %q", build.Definition)
+	}
+	// The later prerequisite-only rule does not replace the recipe.
+	if test := got[1]; test.Description != "Run the tests" || test.Command != "go test ./..." {
+		t.Fatalf("test = %+v", test)
+	}
+	if got[3].Command != "rm -rf bin" || got[4].Command != "rm -rf bin" {
+		t.Fatalf("clean/install = %+v", got[3:])
+	}
+}
+
+func TestParseMakefileKeepsRecipeFromLaterRule(t *testing.T) {
+	got := parseMakefile("/r/Makefile", "all: build\n\nbuild: gen\nbuild:\n\tgo build\n")
+	if len(got) != 2 || got[1].Name != "build" || got[1].Command != "go build" || got[1].Line != 4 {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+func TestDiscoverAllSources(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "package.json"), `{"scripts": {"dev": "vite"}}`)
+	writeFile(t, filepath.Join(root, "justfile"), "fmt:\n    gofmt -w .\n")
+	writeFile(t, filepath.Join(root, "Makefile"), "build:\n\tgo build\n")
+	sub := filepath.Join(root, "src")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Discover(sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sources []domain.ScriptSource
+	for _, s := range got {
+		sources = append(sources, s.Source)
+	}
+	want := []domain.ScriptSource{domain.SourcePackageJSON, domain.SourceJust, domain.SourceMake}
+	if !reflect.DeepEqual(sources, want) {
+		t.Fatalf("sources = %v, want %v", sources, want)
+	}
+}
+
+func TestRunArgsTaskRunners(t *testing.T) {
+	cases := []struct {
+		script  domain.Script
+		args    []string
+		display string
+	}{
+		{domain.Script{Name: "build", Source: domain.SourceMake, File: "/r/Makefile", Dir: "/r"},
+			[]string{"make", "--no-print-directory", "-C", "/r", "-f", "/r/Makefile", "build"}, "make build"},
+	}
+	for _, c := range cases {
+		if got := RunArgs(c.script, ""); !reflect.DeepEqual(got, c.args) {
+			t.Errorf("RunArgs(%s) = %v, want %v", c.script.Source, got, c.args)
+		}
+		if got := DisplayCommand(c.script, ""); got != c.display {
+			t.Errorf("DisplayCommand(%s) = %q, want %q", c.script.Source, got, c.display)
+		}
+	}
+}

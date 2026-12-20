@@ -1,6 +1,10 @@
 package ui
 
-import "github.com/charmbracelet/lipgloss"
+import (
+	"github.com/charmbracelet/lipgloss"
+
+	"github.com/scripts-cli/internal/domain"
+)
 
 // PickerStyles are the styles the script picker renders with, all derived
 // from the theme.
@@ -29,7 +33,8 @@ type PickerStyles struct {
 
 // Badge keys for Badge.
 const (
-	BadgeJust    = "just"
+	BadgeJust    = string(domain.SourceJust)
+	BadgeMake    = string(domain.SourceMake)
 	BadgePackage = "package"
 )
 
@@ -62,6 +67,7 @@ func NewPickerStyles(theme Theme) PickerStyles {
 		badges: map[string]lipgloss.Style{
 			BadgeJust:    lipgloss.NewStyle().Foreground(theme.Tags),
 			BadgePackage: lipgloss.NewStyle().Foreground(theme.Flags),
+			BadgeMake:    lipgloss.NewStyle().Foreground(theme.Primary),
 		},
 		badgeDefault: muted,
 	}

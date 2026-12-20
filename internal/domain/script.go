@@ -8,16 +8,19 @@ const (
 	SourcePackageJSON ScriptSource = "package.json"
 	// SourceJust is a recipe in a justfile.
 	SourceJust ScriptSource = "just"
+	// SourceMake is a target in a Makefile.
+	SourceMake ScriptSource = "make"
 )
 
-// Script is one runnable entry: a package.json script or a just recipe.
+// Script is one runnable entry: a package.json script, a just recipe,
+// or a make target.
 type Script struct {
 	// Name is what the user picks and what is passed to the runner.
 	Name string
 	// Source is the kind of file the script came from.
 	Source ScriptSource
 	// Command is the script's one-line command (package.json) or the
-	// recipe's body joined with newlines (just).
+	// recipe / target / task body joined with newlines.
 	Command string
 	// Description is a short summary (the recipe's doc comment).
 	Description string

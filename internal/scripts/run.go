@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"strings"
 
 	"github.com/scripts-cli/internal/domain"
 )
@@ -39,4 +40,29 @@ func Run(s domain.Script, packageManager string) error {
 		return &ExitError{Code: exitErr.ExitCode()}
 	}
 	return err
+}
+
+// RunArgs returns the command line that runs a script: the package
+// manager for package.json scripts, or the script's task runner.
+func RunArgs(s domain.Script, packageManager string) []string {
+	switch s.Source {
+	case domain.SourceJust:
+		return []string{"just", "--justfile", s.File, "--working-directory", s.Dir, s.Name}
+	case domain.SourceMake:
+		return []string{"make", "--no-print-directory", "-C", s.Dir, "-f", s.File, s.Name}
+	default:
+		if strings.TrimSpace(packageManager) == "" {
+			packageManager = domain.DefaultJSPackageManager
+		}
+		return []string{packageManager, "run", s.Name}
+	}
+}
+
+// DisplayCommand is the short form of RunArgs shown to the user.
+func DisplayCommand(s domain.Script, packageManager string) string {
+	switch s.Source {
+	case domain.SourceJust, domain.SourceMake:
+		return string(s.Source) + " " + s.Name
+	}
+	return strings.Join(RunArgs(s, packageManager), " ")
 }
