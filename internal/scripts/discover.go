@@ -18,12 +18,14 @@ var justfileNames = []string{"justfile", "Justfile", ".justfile", "JUSTFILE"}
 
 // Discover returns the scripts available from dir: the scripts of the
 // nearest package.json and the recipes of the nearest justfile, each found
-// by walking up from dir.
+// by walking up from dir. Inside a monorepo the package.json is the root's:
+// workspace scripts are shown as the calls of the root scripts, not listed.
 func Discover(dir string) ([]domain.Script, error) {
 	var all []domain.Script
 	var errs []error
 
 	if path := findUp(dir, packageJSONName); path != "" {
+		path = monorepoManifest(path)
 		found, err := LoadPackageJSON(path)
 		if err != nil {
 			errs = append(errs, err)
@@ -38,6 +40,23 @@ func Discover(dir string) ([]domain.Script, error) {
 		all = append(all, found...)
 	}
 	return all, errors.Join(errs...)
+}
+
+// monorepoManifest returns the root package.json of the monorepo that
+// contains path, or path itself when it is not in a monorepo.
+func monorepoManifest(path string) string {
+	dir, err := filepath.Abs(filepath.Dir(path))
+	if err != nil {
+		return path
+	}
+	repo := newMonorepo(dir)
+	if len(repo.patterns) == 0 {
+		return path
+	}
+	if root := filepath.Join(repo.root, packageJSONName); isFile(root) {
+		return root
+	}
+	return path
 }
 
 // findUp returns the first of names found in dir or one of its parents.

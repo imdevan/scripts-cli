@@ -187,6 +187,29 @@ func TestNestedPackageFindsMonorepoRoot(t *testing.T) {
 	}
 }
 
+func TestDiscoverUsesMonorepoRoot(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "package.json"), `{"name": "mono", "workspaces": ["apps/*"], "scripts": {"build": "bun --filter '*' run build"}}`)
+	writeFile(t, filepath.Join(root, "apps/web/package.json"), `{"name": "web", "scripts": {"build": "vite build", "dev": "vite"}}`)
+	sub := filepath.Join(root, "apps/web/src")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Discover(sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"build"}; !reflect.DeepEqual(names(got), want) {
+		t.Fatalf("names = %v, want %v", names(got), want)
+	}
+	if got[0].Dir != root {
+		t.Fatalf("dir = %q, want %q", got[0].Dir, root)
+	}
+	if calls := got[0].Calls; len(calls) != 1 || len(calls[0].Runs) != 1 || calls[0].Runs[0].Path != "apps/web" {
+		t.Fatalf("calls = %+v", calls)
+	}
+}
+
 func TestPnpmWorkspacePatterns(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "pnpm-workspace.yaml")
 	writeFile(t, path, "packages:\n  - 'apps/*'\n  - \"packages/*\"\n  - '!**/test/**'\ncatalog:\n  - nope\n")
